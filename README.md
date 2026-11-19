@@ -55,3 +55,27 @@ Supabase 免费项目连续 7 天无访问会自动暂停。`.github/workflows/k
 | `index.html` | 整个网页，单文件，无需构建 |
 | `supabase/setup.sql` | 建表，并开启「每个账号只能读写自己的数据」的权限规则 |
 | `.github/workflows/keepalive.yml` | 每 3 天访问一次数据库，防止免费项目被暂停 |
+
+## AI 功能（可选）
+
+每条投递卡片上的「准备」按钮可以：
+
+- **一键生成准备材料**：结合投递信息、公司公开资料和「我的资料」里的简历，生成这场面试的准备材料
+- **导入面试纪要**：粘贴或上传飞书妙记、豆包、腾讯会议的纪要或逐字稿，自动整理成一条复盘
+- **根据复盘优化**：用这家公司所有复盘更新准备材料，可撤销上一次更新（保留最近 5 版）
+
+AI 调用经过 Supabase Edge Function 转发，Claude API 密钥只存在 Supabase 里，不会出现在网页中。
+
+### 部署
+
+1. 在 [Claude Console](https://console.anthropic.com) 创建 API key，并预充值少量额度。
+2. Supabase 后台 → **Edge Functions** → **Deploy a new function** → **Via Editor**，函数名填 `ai`，把 [`supabase/functions/ai/index.ts`](supabase/functions/ai/index.ts) 的内容整段粘贴进去，点 Deploy。
+3. 进入这个函数的 **Details / Settings**，关掉 **Enforce JWT Verification**（函数内部已自行校验登录状态）。
+4. **Edge Functions → Secrets** 添加：
+   - `ANTHROPIC_API_KEY`：第 1 步的密钥（必填）
+   - `ALLOWED_EMAILS`：允许使用 AI 的登录邮箱，多个用英文逗号分隔（强烈建议，防止别人消耗你的额度）
+   - `ANTHROPIC_MODEL`：可选，默认 `claude-sonnet-5-5`
+
+### 费用
+
+按 Claude Sonnet 5.5 估算：生成或优化一次准备材料约 $0.1–0.3（生成时会联网搜索公司信息，按次另计），整理一份 80 分钟面试的复盘约 $0.1。Supabase 免费额度足够个人使用。
