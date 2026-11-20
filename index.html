@@ -386,7 +386,7 @@ const STYLE="写作要求：中文，简洁直接，事实为准。只使用简�
 
 async function aiStream(payload,onText){
   const{data:{session}}=await sb.auth.getSession();if(!session)throw new Error("请先登录");
-  const r=await fetch(SB_URL+"/functions/v1/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:SB_KEY},body:JSON.stringify(payload)});
+  let r;try{r=await fetch(SB_URL+"/functions/v1/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:SB_KEY},body:JSON.stringify(payload)})}catch(_){throw new Error("连不上 AI 服务。通常是还没部署名为 ai 的函数，或者函数的 JWT 校验没关，按 README 的「AI 功能」检查一下")}
   if(!r.ok){let m="";try{m=(await r.json()).error||""}catch(_){}
     throw new Error(r.status===404?"还没有部署 AI 服务，按 README 的「AI 功能」部署后再试":`AI 服务出错（${r.status}）${m?"："+m.slice(0,160):""}`)}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf="",text="",fin=false;
