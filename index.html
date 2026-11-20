@@ -84,6 +84,13 @@ button,select,input,textarea{font:inherit;color:inherit}
 .md blockquote{margin:8px 0;padding:8px 14px;background:var(--sunk);border-radius:var(--r-sm)}
 .md table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;font-size:15px}.md th,.md td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}.md th{background:var(--sunk)}
 .md code{background:var(--sunk);padding:1px 5px;border-radius:5px}
+.pfsrc{display:flex;gap:8px;flex-wrap:wrap}
+.pfsrc label.btn{display:inline-flex;align-items:center}
+.pflink{display:flex;gap:8px}.pflink input{flex:1;min-width:0;border:1px solid transparent;background:var(--sunk);border-radius:var(--r-sm);padding:8px 12px;font-size:16px}
+.pfedit{width:100%;min-height:320px;border:1px solid transparent;background:var(--sunk);border-radius:var(--r-sm);padding:12px;font-size:16px;line-height:1.6}
+.pfprev{max-height:420px;overflow:auto;background:var(--sunk);border-radius:var(--r-sm);padding:4px 16px}
+.pfprev .empty{background:transparent}
+.modal:has(.pfsrc){width:min(820px,100%)}
 /* clickable */
 .click,.acard,.cc,.mrow,.todo{cursor:pointer;transition:transform .15s,box-shadow .15s}
 .tile.click:hover,.rv.click:hover,.ocard.click:hover,.acard:hover{transform:translateY(-2px);box-shadow:0 14px 34px -14px rgba(20,22,24,.25)}
@@ -501,12 +508,44 @@ ${text.slice(0,200000)}`}]},t=>{n=t.length;const s=$("#aiStatus");if(s)s.textCon
       ${p?`<button class="btn pri" onclick="drawPrep();setTimeout(refinePrep,50)">用它优化准备材料</button>`:`<button class="btn pri" onclick="drawPrep();setTimeout(genPrep,50)">生成准备材料（含这次复盘）</button>`}</footer>`);
   }catch(e){busy(false);const s=$("#aiStatus");if(s)s.textContent=e instanceof SyntaxError?"整理结果格式不对，请重试一次":e.message;toast(e instanceof SyntaxError?"整理结果格式不对，请重试":e.message)}};
 
-window.openProfile=()=>{const m=me();
-  openModal(`<h2>我的资料</h2><div class="sub">生成准备材料时会用到。只保存在你自己的账号里。</div>
-  <label class="f">简历（直接粘贴文字版）<textarea id="pf_resume" style="min-height:220px">${esc(m.resume||"")}</textarea></label>
-  <label class="f">求职方向和背景（目标岗位、城市、看机会的原因等）<textarea id="pf_bg" style="min-height:100px">${esc(m.background||"")}</textarea></label>
-  <footer class="mfoot"><span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="saveProfile()">保存</button></footer>`)};
-window.saveProfile=async()=>{await save("profile",{id:"profile_me",resume:$("#pf_resume").value.trim(),background:$("#pf_bg").value.trim()});closeModal()};
+let PF=null;
+const RESUME_SYS="你是简历整理助手。把材料整理成一份结构化的中文简历摘要，供之后生成面试准备材料使用。只依据材料，不编造、不润色夸大；所有数字、公司名、时间原样保留；材料是英文的也用中文整理，专有名词保留原文。不要写电话、邮箱、住址等联系方式。只输出 Markdown 本身。结构：## 一句话定位 / ## 工作经历（每段：公司｜岗位｜时间，下面列关键成果） / ## 项目 / ## 教育 / ## 技能与证书。";
+window.openProfile=()=>{const m=me();PF={resume:m.resume||"",background:m.background||"",mode:m.resume?"preview":"edit"};drawProfile()};
+function drawProfile(){
+  openModal(`<div class="row"><h2 style="flex:1">我的资料</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
+  <div class="sub">生成准备材料时会用到。只保存在你自己的账号里。</div>
+  <section class="evsec" style="border-top:0;padding-top:0">
+    <div class="evhead"><span class="evtitle">简历</span>
+      <div class="seg" id="pfSeg"><button class="${PF.mode==="preview"?"on":""}" onclick="pfMode('preview')">预览</button><button class="${PF.mode==="edit"?"on":""}" onclick="pfMode('edit')">编辑</button></div></div>
+    <div class="pfsrc">
+      <label class="btn sm aiact" for="pf_pdf">上传 PDF</label><input type="file" id="pf_pdf" accept="application/pdf,.pdf" hidden onchange="pfPdf(this)">
+      <button class="btn sm aiact" onclick="pfLinkToggle()">从链接读取</button>
+      <button class="btn sm aiact" onclick="pfTidy()" title="把编辑框里粘贴的文字整理成结构化简历">整理粘贴的文字</button>
+    </div>
+    <div class="pflink" id="pfLink" hidden><input id="pf_url" type="url" placeholder="粘贴简历或个人主页链接，例如作品集、个人网站、公开的 PDF"><button class="btn sm pri aiact" onclick="pfUrl()">读取</button></div>
+    <div class="sub" id="aiStatus" aria-live="polite"></div>
+    ${PF.mode==="edit"?`<textarea id="pf_resume" class="pfedit" placeholder="可以直接粘贴简历文字，再点「整理粘贴的文字」；也可以上传 PDF 或从链接读取">${esc(PF.resume)}</textarea>`
+      :`<div id="pfPrev" class="md pfprev">${PF.resume?mdHTML(PF.resume):emptyBox("还没有简历。上传 PDF、从链接读取，或者切到「编辑」粘贴文字。")}</div>`}
+  </section>
+  <label class="f">求职方向和背景（目标岗位、城市、看机会的原因等）<textarea id="pf_bg" style="min-height:100px">${esc(PF.background)}</textarea></label>
+  <footer class="mfoot"><span class="sub">AI 整理后可以先预览，再切到「编辑」修改</span><span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri aiact" onclick="saveProfile()">保存</button></footer>`)}
+const pfSync=()=>{const r=$("#pf_resume");if(r&&r.tagName==="TEXTAREA")PF.resume=r.value;const g=$("#pf_bg");if(g&&g.tagName==="TEXTAREA")PF.background=g.value};
+window.pfMode=m=>{pfSync();PF.mode=m;drawProfile()};
+window.pfLinkToggle=()=>{const el=$("#pfLink");el.hidden=!el.hidden;if(!el.hidden)$("#pf_url").focus()};
+async function pfRun(label,payload){if(AI_BUSY)return;pfSync();PF.mode="preview";drawProfile();busy(true,label);
+  try{const t=await aiStream({max_tokens:6000,system:RESUME_SYS,...payload},t=>{const el=$("#pfPrev");if(el)el.innerHTML=mdHTML(t)});
+    PF.resume=t.trim();busy(false);drawProfile();toast("已整理好，确认无误后点「保存」")}
+  catch(e){busy(false);const s=$("#aiStatus");if(s)s.textContent=e.message;toast(e.message)}}
+window.pfPdf=inp=>{const f=inp.files&&inp.files[0];if(!f)return;
+  if(f.size>8*1024*1024){toast("PDF 超过 8MB，请压缩后再上传");return}
+  const r=new FileReader();r.onload=()=>{const data=String(r.result).split(",")[1];
+    pfRun("正在读取 PDF 并整理，大约 30 秒…",{messages:[{role:"user",content:[{type:"document",source:{type:"base64",media_type:"application/pdf",data}},{type:"text",text:"这是我的简历 PDF，请按要求整理。"}]}]})};
+  r.onerror=()=>toast("读取文件失败");r.readAsDataURL(f)};
+window.pfUrl=()=>{const u=$("#pf_url").value.trim();if(!/^https?:\/\//.test(u)){toast("请粘贴以 http 或 https 开头的链接");return}
+  pfRun("正在读取链接并整理…",{fetch_url:u,messages:[{role:"user",content:"上面是我的简历或个人主页，请按要求整理。"}]})};
+window.pfTidy=()=>{pfSync();if(PF.resume.trim().length<50){PF.mode="edit";drawProfile();toast("先在「编辑」里粘贴简历文字");return}
+  pfRun("正在整理…",{messages:[{role:"user",content:"这是我的简历文字，请按要求整理。\n\n"+PF.resume}]})};
+window.saveProfile=async()=>{pfSync();await save("profile",{id:"profile_me",resume:PF.resume.trim(),background:PF.background.trim()});closeModal()};
 
 /* ---------- tabs ---------- */
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.tab=b.dataset.t;try{history.replaceState(null,"","#"+S.tab)}catch(_){}render()});

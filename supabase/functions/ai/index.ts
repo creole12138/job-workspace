@@ -30,9 +30,36 @@ Deno.serve(async (req) => {
   if (!key) return json(500, { error: "还没有设置 ANTHROPIC_API_KEY" });
 
   // 2. Build the request. The browser sends system + messages; model and limits are fixed here.
-  let input: { system?: string; messages?: unknown[]; max_tokens?: number; web?: boolean };
+  let input: { system?: string; messages?: any[]; max_tokens?: number; web?: boolean; fetch_url?: string };
   try { input = await req.json(); } catch { return json(400, { error: "请求格式不对" }); }
   if (!Array.isArray(input.messages) || !input.messages.length) return json(400, { error: "缺少内容" });
+  // Optional: read a link on the server (the browser can't, because of CORS) and hand its content to Claude.
+  if (input.fetch_url) {
+    let url: URL;
+    try { url = new URL(String(input.fetch_url)); } catch { return json(400, { error: "链接格式不对" }); }
+    if (!/^https?:$/.test(url.protocol)) return json(400, { error: "只支持 http / https 链接" });
+    let page: Response;
+    try {
+      page = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (job-workspace)" }, redirect: "follow", signal: AbortSignal.timeout(15000) });
+    } catch { return json(502, { error: "打不开这个链接，请检查链接或改为上传 PDF" }); }
+    if (!page.ok) return json(502, { error: `这个链接打不开（${page.status}），可能需要登录，请改为上传 PDF` });
+    const type = page.headers.get("content-type") ?? "";
+    let block: unknown;
+    if (type.includes("pdf")) {
+      const buf = new Uint8Array(await page.arrayBuffer());
+      let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      block = { type: "document", source: { type: "base64", media_type: "application/pdf", data: btoa(bin) } };
+    } else {
+      const html = await page.text();
+      const text = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().slice(0, 100000);
+      if (text.length < 200) return json(422, { error: "这个链接里读不到正文，可能需要登录，请改为上传 PDF" });
+      block = { type: "text", text: `【链接内容：${url.href}】\n${text}` };
+    }
+    const last = input.messages[input.messages.length - 1];
+    last.content = [block, ...(typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content)];
+  }
+
   const body: Record<string, unknown> = {
     model: MODEL,
     max_tokens: Math.min(Number(input.max_tokens) || 4000, MAX_TOKENS_CAP),
