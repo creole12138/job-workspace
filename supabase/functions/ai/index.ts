@@ -1,9 +1,11 @@
 // Supabase Edge Function: forwards AI requests from the job workspace to the Claude API.
 // The API key stays here as a secret and never reaches the browser.
-// Secrets to set in Supabase: ANTHROPIC_API_KEY (required), ALLOWED_EMAILS (comma-separated, recommended),
-// ANTHROPIC_MODEL (optional, default claude-sonnet-5-5).
+// Works with OpenAI or Claude, whichever key is set (OpenAI wins if both are set, unless AI_PROVIDER=anthropic).
+// Secrets: OPENAI_API_KEY or ANTHROPIC_API_KEY (one is required), ALLOWED_EMAILS (comma-separated, recommended),
+// OPENAI_MODEL (default gpt-6.1-terra), ANTHROPIC_MODEL (default claude-sonnet-5-5).
 
 const MODEL = Deno.env.get("ANTHROPIC_MODEL") ?? "claude-sonnet-5-5";
+const OPENAI_MODEL = Deno.env.get("OPENAI_MODEL") ?? "gpt-6.1-terra";
 const MAX_TOKENS_CAP = 12000;
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -26,8 +28,10 @@ Deno.serve(async (req) => {
   const allow = (Deno.env.get("ALLOWED_EMAILS") ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (allow.length && !allow.includes(String(user.email ?? "").toLowerCase())) return json(403, { error: "这个账号没有开通 AI 功能" });
 
+  const openaiKey = Deno.env.get("OPENAI_API_KEY");
   const key = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!key) return json(500, { error: "还没有设置 ANTHROPIC_API_KEY" });
+  const useOpenAI = !!openaiKey && (Deno.env.get("AI_PROVIDER") ?? "").toLowerCase() !== "anthropic";
+  if (!useOpenAI && !key) return json(500, { error: "还没有设置 OPENAI_API_KEY 或 ANTHROPIC_API_KEY" });
 
   // 2. Build the request. The browser sends system + messages; model and limits are fixed here.
   let input: { system?: string; messages?: any[]; max_tokens?: number; web?: boolean; fetch_url?: string };
@@ -60,6 +64,8 @@ Deno.serve(async (req) => {
     last.content = [block, ...(typeof last.content === "string" ? [{ type: "text", text: last.content }] : last.content)];
   }
 
+  if (useOpenAI) return await viaOpenAI(openaiKey!, input);
+
   const body: Record<string, unknown> = {
     model: MODEL,
     max_tokens: Math.min(Number(input.max_tokens) || 4000, MAX_TOKENS_CAP),
@@ -71,7 +77,7 @@ Deno.serve(async (req) => {
 
   const call = () => fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
-    headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    headers: { "x-api-key": key!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify(body),
   });
   let r = await call();
@@ -81,3 +87,72 @@ Deno.serve(async (req) => {
   // 3. Stream Claude's reply straight back to the page.
   return new Response(r.body, { headers: { ...cors, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
 });
+
+// ---------- OpenAI (Responses API) ----------
+// The page speaks Claude's message and stream format; translate both ways so the page doesn't need to change.
+function toOpenAIInput(messages: any[]) {
+  return messages.map((m) => ({
+    role: m.role,
+    content: (typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content).map((c: any) =>
+      c.type === "document"
+        ? { type: "input_file", filename: "document.pdf", file_data: `data:${c.source.media_type};base64,${c.source.data}` }
+        : { type: m.role === "assistant" ? "output_text" : "input_text", text: String(c.text ?? "") }),
+  }));
+}
+
+async function viaOpenAI(apiKey: string, input: any): Promise<Response> {
+  const maxTokens = Math.min(Number(input.max_tokens) || 4000, MAX_TOKENS_CAP);
+  const base: Record<string, unknown> = {
+    model: OPENAI_MODEL,
+    instructions: String(input.system ?? ""),
+    input: toOpenAIInput(input.messages),
+    max_output_tokens: maxTokens * 2, // room for the model's reasoning tokens
+    stream: true,
+  };
+  // Try with web search and low reasoning effort; if the model rejects an option, drop it and retry.
+  const attempts = [
+    { ...base, reasoning: { effort: "low" }, ...(input.web ? { tools: [{ type: "web_search" }] } : {}) },
+    { ...base, ...(input.web ? { tools: [{ type: "web_search" }] } : {}) },
+    base,
+  ];
+  let r: Response | null = null;
+  for (const body of attempts) {
+    r = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (r.ok || r.status !== 400) break;
+  }
+  if (!r!.ok) return json(r!.status, { error: (await r!.text()).slice(0, 500) });
+
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const send = (c: ReadableStreamDefaultController, ev: unknown) => c.enqueue(enc.encode(`data: ${JSON.stringify(ev)}\n\n`));
+  const reader = r!.body!.getReader();
+  const stream = new ReadableStream({
+    async start(c) {
+      let buf = "", ended = false;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+            if (!line.startsWith("data:")) continue;
+            let ev: any; try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+            if (ev.type === "response.output_text.delta") send(c, { type: "content_block_delta", delta: { type: "text_delta", text: ev.delta } });
+            else if (ev.type === "response.completed" || ev.type === "response.incomplete") { send(c, { type: "message_stop" }); ended = true; }
+            else if (ev.type === "response.failed" || ev.type === "error") {
+              send(c, { type: "error", error: { message: ev.message ?? ev.response?.error?.message ?? "生成失败" } }); ended = true;
+            }
+          }
+        }
+        if (!ended) send(c, { type: "error", error: { message: "生成中断了，请重试" } });
+      } catch { send(c, { type: "error", error: { message: "生成中断了，请重试" } }); }
+      c.close();
+    },
+  });
+  return new Response(stream, { headers: { ...cors, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
+}

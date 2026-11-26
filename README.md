@@ -65,18 +65,19 @@ Supabase 免费项目连续 7 天无访问会自动暂停。`.github/workflows/k
 - **导入面试纪要**：粘贴或上传飞书妙记、豆包、腾讯会议的纪要或逐字稿，自动整理成一条复盘
 - **根据复盘优化**：用这家公司所有复盘更新准备材料，可撤销上一次更新（保留最近 5 版）
 
-AI 调用经过 Supabase Edge Function 转发，Claude API 密钥只存在 Supabase 里，不会出现在网页中。
+AI 调用经过 Supabase Edge Function 转发，API 密钥只存在 Supabase 里，不会出现在网页中。支持 OpenAI 和 Claude，填了哪家的密钥就用哪家（都填时默认 OpenAI）。
 
 ### 部署
 
-1. 在 [Claude Console](https://console.anthropic.com) 创建 API key，并预充值少量额度。
+1. 创建 API 密钥并预充少量额度：OpenAI 在 [platform.openai.com](https://platform.openai.com)，Claude 在 [Claude Console](https://console.anthropic.com)，二选一。
 2. Supabase 后台 → **Edge Functions** → **Deploy a new function** → **Via Editor**，函数名填 `ai`，把 [`supabase/functions/ai/index.ts`](supabase/functions/ai/index.ts) 的内容整段粘贴进去，点 Deploy。
-3. 进入这个函数的 **Details / Settings**，关掉 **Enforce JWT Verification**（函数内部已自行校验登录状态）。
+3. 进入这个函数的设置，关掉 **Enforce JWT Verification**（函数内部已自行校验登录状态）。
 4. **Edge Functions → Secrets** 添加：
-   - `ANTHROPIC_API_KEY`：第 1 步的密钥（必填）
+   - `OPENAI_API_KEY` 或 `ANTHROPIC_API_KEY`：第 1 步的密钥（二选一，必填）
    - `ALLOWED_EMAILS`：允许使用 AI 的登录邮箱，多个用英文逗号分隔（强烈建议，防止别人消耗你的额度）
-   - `ANTHROPIC_MODEL`：可选，默认 `claude-sonnet-5-5`
+   - `OPENAI_MODEL`：可选，默认 `gpt-6.1-terra`；`ANTHROPIC_MODEL`：可选，默认 `claude-sonnet-5-5`
+   - `AI_PROVIDER`：可选，两个密钥都填时设为 `anthropic` 改用 Claude
 
 ### 费用
 
-按 Claude Sonnet 5.5 估算：生成或优化一次准备材料约 $0.1–0.3（生成时会联网搜索公司信息，按次另计），整理一份 80 分钟面试的复盘约 $0.1。Supabase 免费额度足够个人使用。
+按 gpt-6.1-terra（输入 $1 / 输出 $5 每百万 token）估算：一场面试从生成准备材料、整理复盘到优化准备材料，合计约 $0.2–0.3；联网搜索每 1000 次 $10，生成一次最多搜 5 次。Supabase 免费额度足够个人使用。
