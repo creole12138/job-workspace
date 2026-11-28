@@ -146,7 +146,8 @@ button,select,input,textarea{font:inherit;color:inherit}
 .nl-ic{width:24px;height:24px;border-radius:999px;background:var(--sunk);display:grid;place-items:center;flex:none}
 .nl-ic svg{width:13px;height:13px}
 .nl-t{font-family:var(--num);font-size:16px;color:var(--muted);white-space:nowrap}
-.afoot{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--muted)}
+.afoot .btn,.afoot .chip{white-space:nowrap;flex:none}
+.afoot{display:flex;flex-wrap:wrap;row-gap:8px;gap:10px;align-items:center;font-size:16px;color:var(--muted)}
 .btn.ghost{border-color:transparent;background:var(--sunk)}
 .acard.stale{box-shadow:inset 0 0 0 2px var(--warn)}
 .ahead{display:flex;gap:10px;align-items:center}
@@ -786,7 +787,7 @@ function cardHTML(a){
   return `<div class="card ${isStale(a)?"stale":""}" draggable="true" tabindex="0" ondragstart="event.dataTransfer.setData('text/plain','${a.id}')" onclick="if(!event.target.closest('button'))editApp('${a.id}')">
     <div class="ahead"><div style="min-width:0;flex:1"><div class="co one">${esc(a.company.replace(/（.*?）/,""))}</div><div class="sub one">${esc(a.role)} · ${esc(a.city)}</div></div>${canNext?`<button class="nextbtn" onclick="moveStage('${a.id}','${STAGES[i+1]}')" title="移到「${STAGES[i+1]}」" aria-label="移到下一阶段：${STAGES[i+1]}">→</button>`:""}</div>
     ${progBar(a)}${a.nextStep?`<div class="next one">${esc(a.nextStep)}</div>`:""}
-    <div class="afoot">${isStale(a)?`<span class="chip stale">${daysSince(a.progressAt||a.appliedAt)} 天无进展</span>`:""}<span class="spacer"></span><button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button>${rc?`<button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘 ${rc}</button>`:""}</div></div>`;
+    ${isStale(a)?`<div><span class="chip stale">${daysSince(a.progressAt||a.appliedAt)} 天无进展</span></div>`:""}<div class="afoot" style="justify-content:flex-end"><button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button>${rc?`<button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘 ${rc}</button>`:""}</div></div>`;
 }
 window.dropCard=(e,st)=>{e.preventDefault();e.currentTarget.classList.remove("over");moveStage(e.dataTransfer.getData("text/plain"),st)};
 window.moveStage=(id,st)=>{const a=S.apps.find(x=>x.id===id);if(!a||a.stage===st)return;const o=structuredClone(a);o.history=[...(o.history||[]),o.stage];o.stage=st;o.progressAt=todayStr();save("apps",o)};
