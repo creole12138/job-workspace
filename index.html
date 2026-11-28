@@ -276,7 +276,7 @@ textarea{min-height:64px;resize:vertical}
     <button data-t="reviews">面试复盘</button>
     <button data-t="offers">Offer 对比</button>
   </nav>
-  <span class="sync" id="sync">连接中…</span><button class="btn sm" id="meBtn" onclick="openProfile()" hidden>我的资料</button><button class="btn sm" id="logoutBtn" onclick="logout()" hidden>退出</button>
+  <span class="sync" id="sync">连接中…</span><button class="btn sm" id="meBtn" onclick="openProfile()" hidden>我的简历</button><button class="btn sm" id="logoutBtn" onclick="logout()" hidden>退出</button>
 </div></div></header>
 
 <main class="wrap" id="main"></main>
@@ -571,18 +571,20 @@ ${p.content}`}]},"根据复盘优化")};
 window.undoPrep=async()=>{const p=structuredClone(prepOf(S.prepApp));if(!p||!p.prev||!p.prev.length)return;const last=p.prev.shift();p.content=last.content;await save("preps",p);drawPrep();toast("已恢复到上一版")};
 window.copyPrep=()=>{const p=prepOf(S.prepApp);navigator.clipboard.writeText(p.content).then(()=>toast("已复制"),()=>toast("复制失败，请手动选中复制"))};
 
-window.drawImport=()=>{const a=S.apps.find(x=>x.id===S.prepApp);
+window.drawImport=id=>{if(id)S.prepApp=id;if(!S.apps.some(x=>x.id===S.prepApp))S.prepApp=(S.apps[0]||{}).id;const a=S.apps.find(x=>x.id===S.prepApp);if(!a){toast("先添加一条投递");return}
+  const keep=$("#im_text")?$("#im_text").value:null;
   const past=(a.events||[]).filter(e=>e.at&&e.at.slice(0,10)<=todayStr()).sort((x,y)=>y.at.localeCompare(x.at))[0];
   const rounds=["笔试","一面","二面","三面","HR 面","其他"];
   openModal(`<div class="row"><h2 style="flex:1">导入面试纪要</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
-  <div class="sub">${esc(a.company)} · ${esc(a.role||"")}。粘贴飞书妙记、豆包或腾讯会议的纪要或逐字稿，自动整理成一条复盘。</div>
+  <div class="sub">粘贴飞书妙记、豆包或腾讯会议的纪要或逐字稿，自动整理成一条复盘。</div>
+  <label class="f">关联投递<select id="im_app" onchange="drawImport(this.value)">${S.apps.map(x=>`<option value="${x.id}" ${x.id===a.id?"selected":""}>${esc(x.company)}｜${esc(x.role||"")}</option>`).join("")}</select></label>
   <div class="grid2"><label class="f">轮次<select id="im_round">${opt(rounds,past&&rounds.includes(past.type)?past.type:"一面")}</select></label>
   <label class="f">日期<input type="date" id="im_date" value="${past?past.at.slice(0,10):todayStr()}"></label></div>
   <label class="f">纪要或逐字稿<textarea id="im_text" style="min-height:240px" placeholder="把纪要或转写全文粘贴到这里">${DEMO?esc(DEMO_TRANSCRIPT):""}</textarea></label>
   <label class="f">也可以上传文本文件（.txt / .md）<input type="file" id="im_file" accept=".txt,.md,text/plain,text/markdown" onchange="readImFile(this)"></label>
   <div class="sub" id="aiStatus" aria-live="polite"></div>
   <footer class="mfoot"><button class="linkbtn aiact" onclick="drawPrep()">← 返回准备材料</button><span class="spacer"></span><button class="btn pri aiact" onclick="genReview()">生成复盘</button></footer>`);
-  setTimeout(()=>$("#im_text")?.focus(),0)};
+  if(keep!==null)$("#im_text").value=keep;setTimeout(()=>$("#im_text")?.focus(),0)};
 window.readImFile=inp=>{const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$("#im_text").value=String(r.result)};r.onerror=()=>toast("读取失败，请改为粘贴");r.readAsText(f)};
 window.genReview=async()=>{if(AI_BUSY)return;const a=S.apps.find(x=>x.id===S.prepApp);const text=$("#im_text").value.trim();const round=$("#im_round").value,date=$("#im_date").value;
   if(text.length<100){toast("内容太短，请粘贴完整的纪要或逐字稿");return}
@@ -611,7 +613,7 @@ let PF=null;
 const RESUME_SYS="你是简历整理助手。把材料整理成一份结构化的中文简历摘要，供之后生成面试准备材料使用。只依据材料，不编造、不润色夸大；所有数字、公司名、时间原样保留；材料是英文的也用中文整理，专有名词保留原文。不要写电话、邮箱、住址等联系方式。只输出 Markdown 本身。结构：## 一句话定位 / ## 工作经历（每段：公司｜岗位｜时间，下面列关键成果） / ## 项目 / ## 教育 / ## 技能与证书。";
 window.openProfile=()=>{const m=me();PF={resume:m.resume||"",background:m.background||"",mode:m.resume?"preview":"edit"};drawProfile()};
 function drawProfile(){
-  openModal(`<div class="row"><h2 style="flex:1">我的资料</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
+  openModal(`<div class="row"><h2 style="flex:1">我的简历</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
   <div class="sub">生成准备材料时会用到。只保存在你自己的账号里。</div>
   <section class="evsec" style="border-top:0;padding-top:0">
     <div class="evhead"><span class="evtitle">简历</span>
@@ -859,7 +861,7 @@ window.confirmDel=(c,id,btn)=>{if(btn.dataset.sure){remove(c,id);closeModal()}el
 /* reviews for one company */
 window.showCoReviews=id=>{const a=S.apps.find(x=>x.id===id);const ids=S.apps.filter(x=>x.company===a.company).map(x=>x.id);
   const list=S.reviews.filter(r=>ids.includes(r.appId)).sort((x,y)=>(y.date||"").localeCompare(x.date||""));
-  openModal(`<div class="row"><h2>${esc(a.company)} 的复盘</h2><span class="spacer"></span><button class="btn sm pri" onclick="editReview(null,'${a.id}')">＋ 写复盘</button><button class="btn sm" onclick="closeModal()">关闭</button></div>
+  openModal(`<div class="row"><h2>${esc(a.company)} 的复盘</h2><span class="spacer"></span><button class="btn sm" onclick="drawImport('${a.id}')">导入面试纪要</button><button class="btn sm pri" onclick="editReview(null,'${a.id}')">＋ 写复盘</button><button class="btn sm" onclick="closeModal()">关闭</button></div>
   <div class="rv-list">${list.length?list.map(r=>reviewHTML(r,true)).join(""):emptyBox("这家公司还没有复盘。")}</div>`)};
 
 /* ---------- reviews ---------- */
@@ -879,7 +881,7 @@ function renderReviews(){
   let list=S.reviews.filter(r=>{const a=S.apps.find(x=>x.id===r.appId);if(S.rvCo&&a?.company!==S.rvCo)return false;if(S.rvType&&!(r.questions||[]).some(q=>q.type===S.rvType))return false;return true}).sort((x,y)=>(y.date||"").localeCompare(x.date||""));
   return `<div class="toolbar"><select class="btn" id="rvCo" onchange="S.rvCo=this.value;render()"><option value="">全部公司</option>${cos.map(c=>`<option ${c===S.rvCo?"selected":""}>${esc(c)}</option>`).join("")}</select>
   <div class="seg">${["",...QTYPES].map(t=>`<button class="${S.rvType===t?"on":""}" onclick="S.rvType='${t}';render()">${t||"全部题型"}</button>`).join("")}</div>
-  <span class="spacer"></span><button class="btn pri" onclick="editReview()" ${S.apps.length?"":"disabled"}>＋ 写复盘</button></div>
+  <span class="spacer"></span><button class="btn" onclick="drawImport()" ${S.apps.length?"":"disabled"}>导入面试纪要</button><button class="btn pri" onclick="editReview()" ${S.apps.length?"":"disabled"}>＋ 写复盘</button></div>
   <div class="rv-list">${list.length?list.map(r=>reviewHTML(r)).join(""):emptyBox(S.reviews.length?"没有符合筛选的复盘。":"还没有复盘。面试结束后点「写复盘」，关联到对应的投递。")}</div>`;
 }
 window.editReview=(id,appId)=>{
