@@ -308,7 +308,7 @@ const sb=window.supabase.createClient(SB_URL,SB_KEY);
 const HOME=location.origin+location.pathname;
 const COLS=["apps","reviews","offers","preps","profile"];let USER=null,DEMO=false;
 const setSync=t=>{$("#sync").textContent=t};
-function setHeader(){$("#logoutBtn").hidden=!(USER||DEMO);$("#meBtn").hidden=!USER;$("#logoutBtn").textContent=DEMO?"退出示例":"退出登录"}
+function setHeader(){$("#logoutBtn").hidden=!(USER||DEMO);$("#meBtn").hidden=!(USER||DEMO);$("#logoutBtn").textContent=DEMO?"退出示例":"退出登录"}
 async function save(c,obj){
   obj.updatedAt=new Date().toISOString();
   const i=S[c].findIndex(x=>x.id===obj.id);i>=0?S[c][i]=obj:S[c].push(obj);render();
@@ -344,6 +344,8 @@ function demoData(){return{
   reviews:[
     {id:"r1",appId:"d1",round:"笔试",date:dshift(-12),questions:[{type:"案例题",q:"为一款出海 AI 助手设计首月留存提升方案",answer:"先拆新用户激活路径，找到首个价值时刻，再设计引导和召回",weak:"没给出具体指标口径和实验设计"},{type:"专业题",q:"如何评估一个 Agent 的任务完成率",answer:"按任务类型定义成功标准，人工抽检 + 自动评测",weak:""}],improve:"案例题先说清目标指标和衡量方式"},
     {id:"r2",appId:"d2",round:"一面",date:dshift(-3),questions:[{type:"行为题",q:"讲一次推动跨团队项目落地的经历",answer:"用电商项目举例，讲对齐目标和节奏",weak:"结果数据说得不够具体"},{type:"背景题",q:"为什么从产品转向 FDE",answer:"工程 + 业务的复合背景，适合一线落地",weak:""}],improve:"行为题准备 2 个带数字的 STAR 故事"}],
+  profile:[{id:"profile_me",resume:DEMO_RESUME,background:"目标：AI 产品经理，新加坡或北京；想从创作者产品转向 AI 应用层。（示例）"}],
+  preps:[{id:"prep_d1",appId:"d1",content:"# 星图智能（虚构） 面试准备\n\n> 示例内容，由模拟生成。\n\n## 一、岗位和公司要点\n- **岗位**：AI 产品经理，新加坡\n- **JD 重点**：Agent 落地、创作者工具\n\n## 二、开场问题\n**为什么是这家公司**：他们在做 Agent 落地，和我做创作者工具的经历最接近。\n\n## 六、反问问题\n- 这个岗位入职 3 个月，什么样的结果算做得好？",prev:[],updatedAt:new Date().toISOString()}],
   offers:[
     {id:"o1",company:"海湾出行（虚构）",role:"Senior PM, AI Platform",city:"新加坡",currency:"SGD",monthly:"10500",months:"13",fundPct:"17",extraCash:"8000",intensity:4,growth:4,fit:4,perks:"18 天年假，医疗保险，股票"},
     {id:"o2",company:"示例互联网（虚构）",role:"AI 产品专家",city:"上海",currency:"CNY",monthly:"55000",months:"16",fundPct:"12",extraCash:"0",intensity:5,growth:3,fit:3,perks:"餐补，弹性工作"}]}}
@@ -384,7 +386,103 @@ const appBrief=a=>({公司:a.company,岗位:a.role,城市:a.city,渠道:a.channe
 const rvBrief=r=>({轮次:r.round,日期:r.date,问题:(r.questions||[]).map(q=>({题型:q.type,问题:q.q,回答要点:q.answer,没答好:q.weak})),改进点:r.improve,面试官透露的信息:r.insights||""});
 const STYLE="写作要求：中文，简洁直接，事实为准。只使用简历和材料里出现过的经历和数字，不编造；缺信息的地方写「待补：…」。对公司的判断写明是公开信息还是推测。每个答案先给 30 秒版本，再给要点。只输出 Markdown 文档本身，不要输出搜索过程或开场白。全文控制在 5000 字以内。";
 
+/* ---------- demo: simulated AI so visitors can try every step without an API ---------- */
+const DEMO_RESUME=`## 一句话定位
+6 年海外互联网产品经验，近 4 年做创作者和社区产品（示例用户，内容为虚构）
+
+## 工作经历
+**某短视频平台｜创作者产品经理｜2021–2024**
+- 负责创作者成长体系，中腰部创作者月留存提升 6%
+- 搭建创作者数据面板，覆盖 80% 活跃创作者
+
+**某电商平台｜增长产品经理｜2018–2021**
+- 负责新用户激活流程，首单转化率提升 9%
+
+## 项目
+- 个人 AI 项目：用大模型做简历整理工具，50+ 位朋友在用
+
+## 教育
+- 某大学｜计算机硕士
+
+## 技能与证书
+- 数据分析（SQL）、A/B 实验、Prompt 设计`;
+const DEMO_TRANSCRIPT=`面试官：先做个自我介绍吧。
+候选人：我做了 6 年产品，近 4 年在短视频平台做创作者产品，负责创作者成长体系……
+面试官：你们怎么判断一个创作者是「中腰部」？
+候选人：主要看粉丝数和月收入，分了五档。
+面试官：只看粉丝和收入会不会有问题？比如内容质量？
+候选人：嗯……这个当时没有单独考虑，后来加了一个互动率的维度。
+面试官：如果让你给我们的 AI 角色平台设计创作者激励，你会怎么做？
+候选人：我会参考直播的分成体系，按用户付费给创作者分成。
+面试官：但我们这里很多价值来自模型，成本也在模型上，这个怎么考虑？
+候选人：这个我还没想清楚，可能要按毛利来分。
+面试官：好的，你有什么想问我的？
+候选人：团队现在最想解决的问题是什么？
+面试官：创作者供给不够稳定，头部很集中。我们产品经理写 PRD 主要是给 AI 看的，节奏比较快。`;
+function demoReply(p){const sys=p.system||"";const a=S.apps.find(x=>x.id===S.prepApp)||{};
+  if(sys.includes("简历整理"))return DEMO_RESUME;
+  if(sys.includes("复盘助手"))return JSON.stringify({questions:[
+    {type:"背景题",q:"自我介绍",answer:"6 年产品经验，近 4 年做短视频平台的创作者成长体系",weak:""},
+    {type:"专业题",q:"怎么定义中腰部创作者",answer:"按粉丝数和月收入分五档，后来加了互动率",weak:"一开始只看规模，没考虑内容质量，被追问后才补充"},
+    {type:"案例题",q:"给 AI 角色平台设计创作者激励",answer:"参考直播分成，按用户付费给创作者分成",weak:"没考虑模型带来的价值和成本，被追问后才提到按毛利分"}],
+    improve:"1. 讲分层时主动说清楚用了哪些维度、为什么\n2. 准备一套考虑模型成本的分成方案\n3. 先说结论，再展开",
+    insights:"团队痛点是创作者供给不稳定、头部集中；产品经理写 PRD 主要给 AI 看，节奏快。"});
+  if(sys.includes("更新"))return `# ${a.company} 面试准备
+
+## 零、上一轮反馈后的重点
+- **面试官关心**：创作者分层怎么定义、AI 平台的分成怎么算
+- **我的问题**：答案偏规模指标，没主动讲内容质量；没想过模型成本
+- **答题规则**：先结论后展开；每个故事 2 分钟内；被追问先复述问题
+
+**追问题 1：怎么定义中腰部创作者？**
+30 秒答法：用规模、质量、稳定性三个维度。规模看粉丝和收入，质量看互动率和完播，稳定性看连续更新。只看规模会漏掉内容好但还没起量的人。
+
+**追问题 2：AI 平台的创作者分成怎么设计？**
+30 秒答法：按毛利分，不按流水分。角色带来的新用户和首次付费给高比例；长期续聊更多是模型的功劳，比例低一些，但按留存加成。
+
+## 一面得到的信息
+- 团队痛点：创作者供给不稳定、头部集中
+- 节奏快，PRD 主要写给 AI 看
+
+${(prepOf(a.id)||{content:""}).content.replace(/^# .*\n+/,"")}`;
+  return `# ${a.company} 面试准备
+
+> 示例内容，由模拟生成，未调用 AI。
+
+## 一、岗位和公司要点
+- **岗位**：${a.role||"（未填写）"}，${a.city||""}
+- **关键要求**（推测）：能独立推进 0→1，懂用户增长和数据分析，有 AI 产品经验
+- **待补**：公司近期产品动态、团队规模
+
+## 二、开场问题
+**1 分钟自我介绍**：6 年海外互联网产品经验，近 4 年做创作者产品。在短视频平台负责创作者成长体系，中腰部创作者月留存提升 6%……
+
+**为什么看机会**：现在的业务进入稳定期，想投入 AI 应用层，做从 0 到 1 的产品。
+
+**为什么是这家公司**：待补：结合公司的产品方向写一两句。
+
+## 三、产品理解问题
+**你怎么看我们的产品？**
+30 秒答法：先说一个做得好的地方，再说一个你会改的地方，最后用自己的经历说明怎么改。
+
+## 四、经历深挖
+| 可能被问 | 用哪段经历 |
+|---|---|
+| 讲一个 0→1 的产品 | 创作者数据面板 |
+| 怎么设计激励 | 创作者成长体系 |
+| 讲一次 A/B 实验 | 新用户激活流程 |
+
+## 五、可能的顾虑和应对
+- **没做过这个品类**：底层逻辑相通，举一个自己深度用过的同类产品的观察
+
+## 六、反问问题
+- 这个岗位入职 3 个月，什么样的结果算做得好？
+- 团队现在最想解决的问题是什么？`}
+async function demoStream(p,onText){const full=demoReply(p);let out="";
+  for(let i=0;i<full.length;i+=24){out=full.slice(0,i+24);onText&&onText(out);await new Promise(r=>setTimeout(r,25))}
+  return full}
 async function aiStream(payload,onText){
+  if(DEMO)return demoStream(payload,onText);
   const{data:{session}}=await sb.auth.getSession();if(!session)throw new Error("请先登录");
   let r;try{r=await fetch(SB_URL+"/functions/v1/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:SB_KEY},body:JSON.stringify(payload)})}catch(_){throw new Error("连不上 AI 服务。通常是还没部署名为 ai 的函数，或者函数的 JWT 校验没关，按 README 的「AI 功能」检查一下")}
   if(!r.ok){let m="";try{m=(await r.json()).error||""}catch(_){}
@@ -404,7 +502,7 @@ function busy(on,label){AI_BUSY=on;document.querySelectorAll(".prepbar button,.a
 
 window.openPrep=id=>{S.prepApp=id;drawPrep()};
 function drawPrep(){
-  const a=S.apps.find(x=>x.id===S.prepApp);if(!a)return;const p=prepOf(a.id);const rvs=reviewsFor(a);const off=DEMO?"disabled":"";
+  const a=S.apps.find(x=>x.id===S.prepApp);if(!a)return;const p=prepOf(a.id);const rvs=reviewsFor(a);const off="";
   openModal(`<div class="row"><h2 style="flex:1;min-width:0">${esc(a.company)} · 面试准备</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
   <div class="sub">${esc(a.role||"")}${p?` · 更新于 ${new Date(p.updatedAt).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}`:""} · 已关联复盘 ${rvs.length} 条</div>
   <div class="prepbar">
@@ -414,7 +512,7 @@ function drawPrep(){
     <span class="spacer"></span>
     ${p?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}${p&&p.prev&&p.prev.length?`<button class="linkbtn" onclick="undoPrep()">撤销上次更新</button>`:""}
   </div>
-  ${DEMO?`<div class="sub">示例模式不能调用 AI，登录后可用。</div>`:!me().resume?`<div class="stalebox"><span>还没填简历，生成的材料会比较泛。</span><button class="linkbtn" onclick="openProfile()">去填写</button></div>`:""}
+  ${DEMO?`<div class="sub demo-note">示例模式：AI 结果为模拟生成，不调用 AI，也不会保存。</div>`:!me().resume?`<div class="stalebox"><span>还没填简历，生成的材料会比较泛。</span><button class="linkbtn" onclick="openProfile()">去填写</button></div>`:""}
   <div class="sub" id="aiStatus" aria-live="polite"></div>
   <div id="prepOut" class="md">${p?mdHTML(p.content):emptyBox("还没有准备材料。点「一键生成准备材料」，会结合这条投递的信息、公开资料和你的简历来写。")}</div>`);
 }
@@ -479,7 +577,7 @@ window.drawImport=()=>{const a=S.apps.find(x=>x.id===S.prepApp);
   <div class="sub">${esc(a.company)} · ${esc(a.role||"")}。粘贴飞书妙记、豆包或腾讯会议的纪要或逐字稿，自动整理成一条复盘。</div>
   <div class="grid2"><label class="f">轮次<select id="im_round">${opt(rounds,past&&rounds.includes(past.type)?past.type:"一面")}</select></label>
   <label class="f">日期<input type="date" id="im_date" value="${past?past.at.slice(0,10):todayStr()}"></label></div>
-  <label class="f">纪要或逐字稿<textarea id="im_text" style="min-height:240px" placeholder="把纪要或转写全文粘贴到这里"></textarea></label>
+  <label class="f">纪要或逐字稿<textarea id="im_text" style="min-height:240px" placeholder="把纪要或转写全文粘贴到这里">${DEMO?esc(DEMO_TRANSCRIPT):""}</textarea></label>
   <label class="f">也可以上传文本文件（.txt / .md）<input type="file" id="im_file" accept=".txt,.md,text/plain,text/markdown" onchange="readImFile(this)"></label>
   <div class="sub" id="aiStatus" aria-live="polite"></div>
   <footer class="mfoot"><button class="linkbtn aiact" onclick="drawPrep()">← 返回准备材料</button><span class="spacer"></span><button class="btn pri aiact" onclick="genReview()">生成复盘</button></footer>`);
