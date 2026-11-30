@@ -205,6 +205,9 @@ button,select,input,textarea{font:inherit;color:inherit}
 @media (max-width:560px){.cc{min-height:48px;padding:3px;align-items:center}.evc{width:100%;height:5px;padding:0}.evc .txt{display:none}.cal{gap:2px}}
 .calleg{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;color:var(--muted)}
 .calleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.evc{overflow:hidden}
+.evc.todo{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.lg-todo{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .lg-int{background:var(--ink)}.lg-test{background:var(--lime)}.lg-clash{background:var(--bad)}
 .donebtn{width:30px;height:30px;flex:none;border-radius:999px;border:1.5px solid var(--line);background:var(--solid);color:var(--muted);cursor:pointer;font-size:16px;display:grid;place-items:center;padding:0}
 .donebtn:hover,.donebtn:focus-visible{background:var(--lime);border-color:var(--lime);color:var(--on-lime)}
@@ -725,7 +728,7 @@ function todoCard(){
   const stale=S.apps.filter(isStale);
   const todos=S.apps.filter(a=>a.nextStep&&a.stage!=="未通过").sort((a,b)=>(a.nextAt||"9").localeCompare(b.nextAt||"9"));
   return `<div class="tile"><div class="row"><span class="lbl">${S.calSel?`${+S.calSel.slice(5,7)} 月 ${+S.calSel.slice(8)} 日`:"接下来的安排"}</span><span class="chip">${list.length}</span><span class="spacer"></span>${S.calSel?`<button class="btn sm ghost" onclick="S.calSel=null;render()">看全部</button>`:""}</div>
-  ${list.length?list.slice(0,6).map(e=>`<div class="mrow ${e.clash?"clash":""}" onclick="editApp('${e.app.id}')"><div class="t">${e.at.slice(11,16)}<small>${+e.at.slice(5,7)}/${+e.at.slice(8,10)} · ${e.dur||60} 分钟</small></div><div style="min-width:0"><b class="one" style="display:block">${esc(e.app.company)}</b><div class="sub one">${esc(e.type)}${e.clash?" · 时间冲突":""}</div></div></div>`).join(""):`<span class="sub">${S.calSel?"这天没有安排。点日历上的日期查看。":"暂无笔试 / 面试。"}</span>`}
+  ${list.length?list.slice(0,6).map(e=>`<div class="mrow ${e.clash?"clash":""}" onclick="editApp('${e.app.id}')"><div class="t">${e.at.slice(11,16)}<small>${+e.at.slice(5,7)}/${+e.at.slice(8,10)} · ${e.dur||60} 分钟</small></div><div style="min-width:0"><b class="one" style="display:block">${esc(e.app.company)}</b><div class="sub one">${esc(e.todo?e.title:e.type)}${e.clash?" · 时间冲突":""}</div></div></div>`).join(""):`<span class="sub">${S.calSel?"这天没有安排。点日历上的日期查看。":"暂无笔试 / 面试。"}</span>`}
   ${todos.length?`<div class="row" style="margin-top:6px"><span class="lbl">待办的下一步</span><span class="chip">${todos.length}</span></div>${todos.slice(0,5).map(a=>`<div class="todo" onclick="editApp('${a.id}')"><span class="avatar sm">${avatarOf(a.company)}</span><div style="min-width:0;flex:1"><div class="one">${esc(a.nextStep)}</div><div class="sub one">${esc(a.company.replace(/（.*?）/,""))}</div></div>${a.nextAt?`<span class="nl-t">${shortDT(a.nextAt)}</span>`:""}<button class="donebtn" onclick="event.stopPropagation();doneStep('${a.id}')" title="标记完成" aria-label="标记完成：${esc(a.nextStep)}">✓</button></div>`).join("")}`:""}
   ${stale.length?`<div class="stalebox click" role="button" tabindex="0" onclick="filterApps('stale')"><span class="nl-ic">${ICON.bell}</span><span class="one"><b>${stale.length}</b> 条超过 ${STALE_DAYS} 天没进展：${stale.map(a=>esc(a.company.replace(/（.*?）/,""))).join("、")}</span></div>`:""}</div>`;
 }
@@ -737,12 +740,12 @@ function calCard(){
   for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const ds=dstr(d);
     const day=ev.filter(e=>e.at.slice(0,10)===ds).sort((a,b)=>a.start-b.start);
     const cls=[d.getMonth()!==m?"out":"",ds===tStr?"today":"",day.length?(day.some(e=>e.clash)?"has clash":"has"):"",ds<tStr?"past":"",S.calSel===ds?"sel":""].join(" ");
-    cells+=`<button class="cc ${cls}" onclick="S.calSel=S.calSel==='${ds}'?null:'${ds}';render()" aria-label="${ds}，${day.length} 场"><span class="d">${d.getDate()}</span>${day.slice(0,2).map(e=>`<span class="evc ${e.clash?"clash":e.type==="笔试"?"test":""}" title="${esc(e.at.slice(11,16)+" "+e.app.company+" "+e.type)}"><span class="txt"><b>${e.at.slice(11,16)} ${esc(e.type)}</b><span>${esc(e.app.company.replace(/（.*?）/,""))}</span></span></span>`).join("")}${day.length>2?`<span class="more">+${day.length-2}</span>`:""}</button>`;
+    cells+=`<button class="cc ${cls}" onclick="S.calSel=S.calSel==='${ds}'?null:'${ds}';render()" aria-label="${ds}，${day.length} 场"><span class="d">${d.getDate()}</span>${day.slice(0,2).map(e=>`<span class="evc ${e.clash?"clash":e.todo?"todo":e.type==="笔试"?"test":""}" title="${esc(e.at.slice(11,16)+" "+e.app.company+" "+e.type)}"><span class="txt"><b>${e.at.slice(11,16)} ${esc(e.todo?e.title:e.type)}</b><span>${esc(e.app.company.replace(/（.*?）/,""))}</span></span></span>`).join("")}${day.length>2?`<span class="more">+${day.length-2}</span>`:""}</button>`;
     if(i===34&&new Date(start.getTime()+35*864e5).getMonth()!==m)break;}
   const clashN=ev.filter(e=>e.end>=now&&e.clash).length;
   return `<div class="tile calcard"><div class="cal-head"><b>${y} 年 ${m+1} 月</b>${clashN?`<span class="chip bad">${clashN} 场时间冲突</span>`:""}<span class="spacer"></span><button class="btn sm" onclick="calShift(-1)" aria-label="上个月">←</button><button class="btn sm" onclick="S.calMonth=null;S.calSel=null;render()">本月</button><button class="btn sm" onclick="calShift(1)" aria-label="下个月">→</button></div>
   <div class="cal">${["一","二","三","四","五","六","日"].map(d=>`<div class="dow">${d}</div>`).join("")}${cells}</div>
-  <div class="calleg"><span><i class="lg-int"></i>面试</span><span><i class="lg-test"></i>笔试</span><span><i class="lg-clash"></i>时间冲突</span></div>
+  <div class="calleg"><span><i class="lg-int"></i>面试</span><span><i class="lg-test"></i>笔试</span><span><i class="lg-todo"></i>待办</span><span><i class="lg-clash"></i>时间冲突</span></div>
 </div>`;
 }
 const FILTERS={
@@ -795,7 +798,10 @@ window.dropCard=(e,st)=>{e.preventDefault();e.currentTarget.classList.remove("ov
 window.moveStage=(id,st)=>{const a=S.apps.find(x=>x.id===id);if(!a||a.stage===st)return;const o=structuredClone(a);o.history=[...(o.history||[]),o.stage];o.stage=st;o.progressAt=todayStr();save("apps",o)};
 
 /* calendar */
-function allEvents(){const ev=[];S.apps.forEach(a=>(a.events||[]).forEach((e,i)=>{if(e.at)ev.push({...e,app:a,key:a.id+i,start:new Date(e.at),end:new Date(new Date(e.at).getTime()+(+e.dur||60)*6e4)})}));
+function allEvents(){const ev=[];S.apps.forEach(a=>{(a.events||[]).forEach((e,i)=>{if(e.at)ev.push({...e,app:a,key:a.id+i,start:new Date(e.at),end:new Date(new Date(e.at).getTime()+(+e.dur||60)*6e4)})});
+    // dated next step with no matching interview → show it as a to-do
+    if(a.nextStep&&a.nextAt&&a.stage!=="未通过"&&!(a.events||[]).some(e=>e.at===a.nextAt)){const at=a.nextAt.length>10?a.nextAt:a.nextAt+"T09:00";
+      ev.push({type:"待办",todo:true,title:a.nextStep,at,dur:30,app:a,key:a.id+"todo",start:new Date(at),end:new Date(new Date(at).getTime()+30*6e4)})}});
   ev.forEach(x=>x.clash=ev.some(y=>y!==x&&x.start<y.end&&y.start<x.end));return ev}
 window.calShift=d=>{S.calSel=null;let[y,m]=S.calMonth;m+=d;if(m<0){m=11;y--}if(m>11){m=0;y++}S.calMonth=[y,m];render()};
 
