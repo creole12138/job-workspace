@@ -97,6 +97,19 @@ button,select,input,textarea{font:inherit;color:inherit}
 .rtab.add{border-style:dashed;color:var(--muted)}
 .rdot{color:var(--good);font-weight:700}.rtab.on .rdot{color:var(--lime)}
 .rinfo{display:flex;gap:12px;align-items:flex-start;background:var(--sunk);border-radius:var(--r-md);padding:12px 14px}
+.chatdock{position:sticky;bottom:-22px;margin:0 -22px -22px;padding:12px 22px 22px;background:var(--solid);border-top:1px solid var(--line);border-radius:0 0 var(--r-lg) var(--r-lg);display:flex;flex-direction:column;gap:8px;z-index:2}
+.chist summary{cursor:pointer;color:var(--muted);font-size:15px}
+.clist{display:flex;flex-direction:column;gap:8px;max-height:min(30vh,280px);overflow:auto;padding:8px 2px}
+.cmsg{max-width:88%;border-radius:var(--r-md);padding:8px 12px;font-size:16px;line-height:1.6;white-space:pre-wrap}
+.cmsg.me{align-self:flex-end;background:var(--ink);color:var(--on-ink)}
+.cmsg.ai{align-self:flex-start;background:var(--sunk);white-space:normal}.cmsg.ai .md p{margin:2px 0}
+.cq{font-size:14px;opacity:.75;border-left:3px solid var(--lime);padding-left:8px;margin-bottom:4px;white-space:normal}
+.capplied{color:var(--good);font-size:14px;margin-top:4px}.cmiss{color:var(--warn);font-size:14px;margin-top:4px}.cnew{background:var(--solid);border-radius:var(--r-sm);padding:4px 10px;margin-top:4px}
+.cquote{display:flex;align-items:center;gap:6px;background:var(--sage);border-left:3px solid var(--lime);border-radius:var(--r-sm);padding:4px 4px 4px 10px;font-size:15px}.cquote span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cquote .iconbtn{width:30px;height:30px;font-size:14px}
+.cinput{display:flex;gap:8px;align-items:flex-end}.cinput textarea{flex:1;min-width:0;resize:none;border:1px solid transparent;background:var(--sunk);border-radius:var(--r-md);padding:9px 12px;font:inherit;font-size:16px;line-height:1.5;max-height:160px}
+.cinput textarea:focus{outline:none;border-color:var(--lime);background:var(--solid)}
+.quotebtn{position:fixed;z-index:40;border:0;border-radius:999px;background:var(--ink);color:var(--on-ink);padding:8px 14px;font:inherit;font-size:15px;box-shadow:var(--shadow);cursor:pointer}
 .rsec{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:16px}
 .tx summary{cursor:pointer;color:var(--muted);font-size:15px}
 .tx pre{white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--sunk);border-radius:var(--r-sm);padding:12px;font:inherit;font-size:15px}
@@ -292,6 +305,7 @@ textarea{min-height:64px;resize:vertical}
 </div></div></header>
 
 <main class="wrap" id="main"></main>
+<button id="quoteBtn" class="quotebtn" hidden onpointerdown="event.preventDefault()" onclick="quoteSel()">引用这段</button>
 <div id="modalRoot"></div>
 <div class="toast" id="toast" hidden></div>
 
@@ -442,6 +456,9 @@ function demoReply(p){const sys=p.system||"";const a=S.apps.find(x=>x.id===S.pre
     {type:"案例题",q:"给 AI 角色平台设计创作者激励",answer:"参考直播分成，按用户付费给创作者分成",weak:"没考虑模型带来的价值和成本，被追问后才提到按毛利分"}],
     improve:"1. 讲分层时主动说清楚用了哪些维度、为什么\n2. 准备一套考虑模型成本的分成方案\n3. 先说结论，再展开",
     insights:"团队痛点是创作者供给不稳定、头部集中；产品经理写 PRD 主要给 AI 看，节奏快。"});
+  if(sys.includes("一起修改")){const u=(p.messages[p.messages.length-1]||{}).content||"";const src=(u.match(/【引用的原文】\n([\s\S]*?)\n【\/引用的原文】/)||[])[1];const ask=((u.match(/【修改意见】\n([\s\S]*?)\n\n【当前/)||[])[1]||"").trim();
+    if(!src)return "<reply>（示例回复，未调用 AI）可以在正文里选中一段再提意见，我会直接把那一段改掉。比如选中某个问题的答法，说「更口语一点」或「加上具体数据」。</reply>";
+    return `<reply>（示例回复，未调用 AI）按你的意见改了引用的这段：${ask.slice(0,40)}</reply>\n<old>${src}</old>\n<new>${src}\n- **按你的意见改写**：${ask}（示例修改）</new>`}
   if(sys.includes("更新"))return `# ${a.company} 面试准备
 
 ## 零、上一轮反馈后的重点
@@ -536,10 +553,10 @@ function earlierReviews(r){const a=S.apps.find(x=>x.id===r.appId);const own=new 
   return reviewsFor(a).filter(v=>!own.has(v.id)&&!later.has(v.id)&&(!r.date||!v.date||v.date<=r.date.slice(0,10)))}
 const ivBrief=r=>({轮次:r.round,时间:r.date||"未定",面试官:[r.interviewer&&r.interviewer.name,r.interviewer&&r.interviewer.title].filter(Boolean).join("，")||"未知",面试官类型:(r.interviewer&&r.interviewer.type)||"未知",这类面试官通常关心:IV_FOCUS[(r.interviewer||{}).type]||"",已知的本轮关注点:r.focus||""});
 
-window.openPrep=id=>{S.prepApp=id;const rs=roundsOf(id);if(!rs.some(r=>r.id===S.prepRound))S.prepRound=(rs.find(r=>!reviewsOfRound(r).length)||rs[rs.length-1]||{}).id;drawPrep()};
+window.openPrep=id=>{S.prepApp=id;CH.quote=null;CH.draft='';const rs=roundsOf(id);if(!rs.some(r=>r.id===S.prepRound))S.prepRound=(rs.find(r=>!reviewsOfRound(r).length)||rs[rs.length-1]||{}).id;drawPrep()};
 function drawPrep(){
   const a=S.apps.find(x=>x.id===S.prepApp);if(!a)return;const rs=roundsOf(a.id);const r=rs.find(x=>x.id===S.prepRound);
-  const tabs=rs.map(x=>`<button class="rtab ${x.id===S.prepRound?"on":""}" onclick="S.prepRound='${x.id}';drawPrep()">${esc(roundLabel(x))}${reviewsOfRound(x).length?' <span class="rdot" title="已复盘">✓</span>':""}</button>`).join("");
+  const tabs=rs.map(x=>`<button class="rtab ${x.id===S.prepRound?"on":""}" onclick="S.prepRound='${x.id}';CH.quote=null;CH.draft='';drawPrep()">${esc(roundLabel(x))}${reviewsOfRound(x).length?' <span class="rdot" title="已复盘">✓</span>':""}</button>`).join("");
   let body="";
   if(!r)body=emptyBox("还没有面试轮次。每一轮单独准备：填好轮次和面试官，生成有针对性的准备材料；面完导入纪要，复盘会带进下一轮。")+`<div class="row" style="justify-content:center"><button class="btn pri" onclick="drawRoundForm()">＋ 添加第一轮</button></div>`;
   else{const rv=reviewsOfRound(r);const er=earlierReviews(r);const iv=r.interviewer||{};
@@ -557,7 +574,7 @@ function drawPrep(){
     <div id="prepOut" class="md">${r.content?mdHTML(r.content):emptyBox(`还没有${esc(r.round)}的准备材料。会结合投递信息、${iv.type?"面试官类型、":""}${er.length?"前几轮复盘、":""}你的简历来写。`)}</div>
     <section class="rsec"><div class="evhead"><span class="evtitle">本轮纪要与复盘</span></div>
       ${rv.length?rv.map(v=>reviewHTML(v,true)+(v.transcript?`<details class="tx"><summary>查看纪要原文（${v.transcript.length} 字）</summary><pre>${esc(v.transcript)}</pre></details>`:"")).join(""):`<div class="sub">面完后点「导入本轮纪要」，自动生成复盘，并带进下一轮的准备。</div>`}
-    </section>`}
+    </section>`+(r.content?chatDock(r):"")}
   openModal(`<div class="row"><h2 style="flex:1;min-width:0">${esc(a.company)} · 面试准备</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
   <div class="sub">${esc(a.role||"")}</div>
   ${DEMO?`<div class="sub demo-note">示例模式：AI 结果为模拟生成，不调用 AI，也不会保存。</div>`:!me().resume?`<div class="stalebox"><span>还没填简历，生成的材料会比较泛。</span><button class="linkbtn" onclick="openProfile()">去填写</button></div>`:""}
@@ -629,6 +646,78 @@ ${prepContext(a,r)}
 ${r.content}`}]},"根据前几轮复盘优化")};
 window.undoPrep=async()=>{const r=structuredClone(S.preps.find(p=>p.id===S.prepRound));if(!r||!r.prev||!r.prev.length)return;const last=r.prev.shift();r.content=last.content;await save("preps",r);drawPrep();toast("已恢复到上一版")};
 window.copyPrep=()=>{const r=S.preps.find(p=>p.id===S.prepRound);navigator.clipboard.writeText(r.content).then(()=>toast("已复制"),()=>toast("复制失败，请手动选中复制"))};
+
+/* ---------- discuss & edit the prep doc with AI: quote a passage, send a comment, AI rewrites that passage ---------- */
+const CHAT_STYLE="写作要求：中文，简洁直接，事实为准。只使用简历和材料里出现过的经历和数字，不编造；缺信息的地方写「待补：…」。";
+// strip markdown markers + whitespace so text selected from the rendered page can be found in the markdown source
+function mdStrip(s){const skip=new Uint8Array(s.length);let m;const re=/^[ \t]*(\d+[.)]|[-*+])[ \t]+/gm;
+  while((m=re.exec(s)))for(let i=m.index;i<m.index+m[0].length;i++)skip[i]=1;
+  let out="",map=[];for(let i=0;i<s.length;i++){if(skip[i]||/[\s*#>|`_~]/.test(s[i]))continue;out+=s[i];map.push(i)}return{out,map}}
+function mdLocate(src,text){const s=mdStrip(src),q=mdStrip(text).out;if(!q)return null;const i=s.out.indexOf(q);if(i<0)return null;
+  let a=s.map[i],b=s.map[i+q.length-1]+1;a=src.lastIndexOf("\n",a-1)+1;const e=src.indexOf("\n",b);b=e<0?src.length:e;return[a,b]}
+function applyEdits(src,reply){const re=/<old>\n?([\s\S]*?)\n?<\/old>\s*<new>\n?([\s\S]*?)\n?<\/new>/g;let m,out=src,n=0,miss=[];
+  while((m=re.exec(reply))){const o=m[1],nw=m[2];
+    if(o&&out.includes(o)){out=out.replace(o,()=>nw);n++;continue}
+    const sp=o?mdLocate(out,o):null;if(sp){out=out.slice(0,sp[0])+nw+out.slice(sp[1]);n++}else miss.push(nw)}
+  return{out,n,miss}}
+const chatText=t=>{const i=t.indexOf("<old>");let s=(i>=0?t.slice(0,i):t).replace(/<\/?reply>/g,"").trim();return s}
+const CH={quote:null,draft:""};
+function chatMsgHTML(m){
+  if(m.role==="user")return `<div class="cmsg me">${m.quote?`<div class="cq">${esc(m.quote.length>120?m.quote.slice(0,120)+"…":m.quote)}</div>`:""}${esc(m.text)}</div>`;
+  return `<div class="cmsg ai"><div class="md">${mdHTML(m.text||"")}</div>${m.applied?`<div class="capplied">✓ 已改到正文（${m.applied} 处）</div>`:""}${m.miss&&m.miss.length?`<div class="cmiss">没在正文里找到要替换的位置，建议改成：</div><div class="md cnew">${mdHTML(m.miss.join("\n\n"))}</div>`:""}</div>`}
+function chatDock(r){const ch=r.chat||[];
+  return `<section class="chatdock" id="chatDock">
+    ${ch.length?`<details class="chist" ${CH.open?"open":""} ontoggle="CH.open=this.open"><summary>和 AI 的讨论 · ${ch.length} 条</summary><div class="clist" id="chatList">${ch.map(chatMsgHTML).join("")}</div></details>`:""}
+    ${CH.quote?`<div class="cquote"><span>引用：${esc(CH.quote.text.length>80?CH.quote.text.slice(0,80)+"…":CH.quote.text)}</span><button class="iconbtn" onclick="clearQuote()" aria-label="取消引用">✕</button></div>`:""}
+    <div class="cinput"><textarea id="chatIn" rows="1" placeholder="${CH.quote?"对这段有什么修改意见？":"选中正文里的一段可以引用；也可以直接说想怎么改"}" oninput="CH.draft=this.value;this.style.height='auto';this.style.height=Math.min(this.scrollHeight,160)+'px'" onkeydown="if(event.key==='Enter'&&(event.metaKey||event.ctrlKey)){event.preventDefault();sendChat()}">${esc(CH.draft)}</textarea>
+    <button class="btn pri aiact" onclick="sendChat()">发送</button></div>
+  </section>`}
+window.clearQuote=()=>{CH.quote=null;drawPrep();setTimeout(()=>{const t=$("#chatIn");t&&t.focus()},0)};
+window.quoteSel=()=>{const b=$("#quoteBtn");const t=b.dataset.t;b.hidden=true;const r=S.preps.find(p=>p.id===S.prepRound);if(!t||!r)return;
+  const sp=mdLocate(r.content,t);CH.quote={text:t,src:sp?r.content.slice(sp[0],sp[1]):""};getSelection().removeAllRanges();
+  const y=$(".mask")&&$(".mask").scrollTop;drawPrep();if(y!=null)$(".mask").scrollTop=y;setTimeout(()=>{const i=$("#chatIn");i&&i.focus({preventScroll:true})},0)};
+let QT;
+function checkSel(){const b=$("#quoteBtn"),out=$("#prepOut"),sel=getSelection();if(!b)return;
+  if(!out||AI_BUSY||!sel.rangeCount||sel.isCollapsed||!out.contains(sel.anchorNode)||!out.contains(sel.focusNode)){b.hidden=true;return}
+  const t=sel.toString().trim();if(t.length<2){b.hidden=true;return}
+  const rc=sel.getRangeAt(0).getBoundingClientRect();b.dataset.t=t;b.hidden=false;
+  b.style.top=Math.max(8,Math.min(innerHeight-56,rc.bottom+10))+"px";b.style.left=Math.max(8,Math.min(innerWidth-130,rc.left+rc.width/2-60))+"px"}
+document.addEventListener("selectionchange",()=>{clearTimeout(QT);QT=setTimeout(checkSel,180)});
+document.addEventListener("scroll",()=>{const b=$("#quoteBtn");if(b&&!b.hidden)checkSel()},true);
+window.sendChat=async()=>{if(AI_BUSY)return;const inp=$("#chatIn");const text=(inp&&inp.value||"").trim();if(!text){toast("先写下想怎么改");return}
+  const a=S.apps.find(x=>x.id===S.prepApp);const id=S.prepRound;const r0=S.preps.find(p=>p.id===id);if(!r0||!r0.content)return;
+  const q=CH.quote;const um={role:"user",text,quote:q?q.text:"",at:new Date().toISOString()};
+  const hist=(r0.chat||[]).slice(-6).map(m=>({role:m.role==="user"?"user":"assistant",content:m.role==="user"?(m.quote?`（引用：${m.quote.slice(0,300)}）\n`:"")+m.text:m.text||"好的"}));
+  const msg=`${q?`【引用的原文】\n${q.src||q.text}\n【/引用的原文】\n${q.src?"":"（这是从页面上复制的文字，可能缺少 Markdown 标记）\n"}\n`:""}【修改意见】\n${text}
+
+【当前准备材料（Markdown 原文）】
+${r0.content}
+
+${prepContext(a,r0)}`;
+  CH.quote=null;CH.draft="";CH.open=true;
+  const draw=(t,pend)=>{const r=S.preps.find(p=>p.id===id);if(S.prepRound!==id||!$("#prepOut"))return;const l=$("#chatList");
+    if(!l){drawPrep();return}l.innerHTML=[...(r.chat||[]),um].map(chatMsgHTML).join("")+`<div class="cmsg ai"><div class="md">${mdHTML(chatText(t)||"…")}</div>${pend?`<div class="sub">${pend}</div>`:""}</div>`;l.scrollTop=l.scrollHeight};
+  // show the user message right away
+  const tmp={...r0,chat:[...(r0.chat||[]),um]};const k=S.preps.findIndex(p=>p.id===id);S.preps[k]=tmp;drawPrep();S.preps[k]=r0;draw("","AI 在看…");
+  busy(true,"AI 正在修改…");
+  try{const t=await aiStream({max_tokens:5000,
+      system:`你是资深的产品岗位面试教练，正在和候选人一起修改他的面试准备材料。${CHAT_STYLE}
+回复格式（严格遵守）：
+<reply>用一两句话回应，说明你怎么改、为什么。如果只是回答问题、不需要改正文，就只写这一段。</reply>
+需要改正文时，紧接着输出一组或多组：
+<old>从【当前准备材料】里逐字复制要替换的原文，必须完全一致，包括 Markdown 符号；尽量是整行或整段</old>
+<new>替换后的完整新内容（Markdown），保持原来的标题层级和格式</new>
+有引用原文时，默认只改引用的那部分；要新增内容，就把相邻的一段放进 <old>，在 <new> 里保留原段落并加上新内容。不要输出整份文档。`,
+      messages:[...hist,{role:"user",content:msg}]},t=>draw(t,t.includes("<old>")?"正在改写正文…":""));
+    const cur=S.preps.find(p=>p.id===id);const{out,n,miss}=applyEdits(cur.content,t);
+    const am={role:"assistant",text:chatText(t),applied:n,miss,at:new Date().toISOString()};
+    const chat=[...(cur.chat||[]),um,am].slice(-40);
+    if(n)await save("preps",{...cur,content:out,chat,prev:[{content:cur.content,at:cur.updatedAt,reason:"对话修改："+text.slice(0,40)},...(cur.prev||[])].slice(0,5)});
+    else await save("preps",{...cur,chat});
+    busy(false);if(S.prepRound===id&&$("#prepOut")){const y=$(".mask").scrollTop;drawPrep();$(".mask").scrollTop=y;const l=$("#chatList");if(l)l.scrollTop=l.scrollHeight}
+    if(n)toast(`已改好 ${n} 处，可点「撤销上次更新」恢复`)}
+  catch(e){busy(false);CH.draft=text;CH.quote=q;toast(e.message);if(S.prepRound===id&&$("#prepOut"))drawPrep()}};
+
 
 window.drawImport=(appId,roundId)=>{if(appId)S.prepApp=appId;if(!S.apps.some(x=>x.id===S.prepApp))S.prepApp=(S.apps[0]||{}).id;const a=S.apps.find(x=>x.id===S.prepApp);if(!a){toast("先添加一条投递");return}
   const keep=$("#im_text")?$("#im_text").value:null;const rs=roundsOf(a.id);
