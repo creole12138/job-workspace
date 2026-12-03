@@ -539,7 +539,7 @@ async function aiStream(payload,onText){
   return text;
 }
 let AI_BUSY=false;
-function busy(on,label){AI_BUSY=on;document.querySelectorAll(".prepbar button,.aiact").forEach(b=>b.disabled=on);const s=$("#aiStatus");if(s)s.textContent=on?label:"";}
+let AI_LABEL="";function busy(on,label){AI_BUSY=on;AI_LABEL=on?label:"";document.querySelectorAll(".prepbar button,.aiact").forEach(b=>b.disabled=on);const s=$("#aiStatus");if(s)s.textContent=on?label:"";}
 
 /* ---------- interview rounds: one prep doc + transcript + review per round ---------- */
 const ROUND_NAMES=["笔试","一面","二面","三面","HR 面","CEO 面","终面","其他"];
@@ -571,7 +571,7 @@ function drawPrep(){
       <span class="spacer"></span>${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}${r.prev&&r.prev.length?`<button class="linkbtn" onclick="undoPrep()">撤销上次更新</button>`:""}
     </div>
     ${er.length?`<div class="sub">会参考前面 ${er.length} 轮的复盘：${er.map(v=>esc(v.round)).join("、")}</div>`:""}
-    <div class="sub" id="aiStatus" aria-live="polite"></div>
+    <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
     ${S.prepEdit?`<div class="sub">可以直接修改，也可以把已有的准备文档粘贴进来（支持 Markdown）。</div><textarea id="prepEd" class="pfedit prepedit">${esc(r.content||"")}</textarea><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" onclick="cancelEditPrep()">取消</button><button class="btn pri" onclick="saveEditPrep()">保存</button></div>`:`<div id="prepOut" class="md">${r.content?mdHTML(r.content):emptyBox(`还没有${esc(r.round)}的准备材料。会结合投递信息、${iv.type?"面试官类型、":""}${er.length?"前几轮复盘、":""}你的简历来写。也可以点「手动填写」粘贴已有的准备文档。`)}</div>`}
     <section class="rsec"><div class="evhead"><span class="evtitle">本轮纪要与复盘</span></div>
       ${rv.length?rv.map(v=>reviewHTML(v,true)+(v.transcript?`<details class="tx"><summary>查看纪要原文（${v.transcript.length} 字）</summary><pre>${esc(v.transcript)}</pre></details>`:"")).join(""):`<div class="sub">面完后点「导入本轮纪要」，自动生成复盘，并带进下一轮的准备。</div>`}
@@ -646,7 +646,7 @@ ${prepContext(a,r)}
 【当前准备材料】
 ${r.content}`}]},"根据前几轮复盘优化")};
 window.undoPrep=async()=>{const r=structuredClone(S.preps.find(p=>p.id===S.prepRound));if(!r||!r.prev||!r.prev.length)return;const last=r.prev.shift();r.content=last.content;await save("preps",r);drawPrep();toast("已恢复到上一版")};
-window.editPrep=()=>{if(AI_BUSY)return;S.prepEdit=true;drawPrep();const t=$("#prepEd");if(t){t.focus();t.setSelectionRange(0,0)}};
+window.editPrep=()=>{if(AI_BUSY){toast((AI_LABEL||"AI 还在处理")+"，完成后再编辑");return}S.prepEdit=true;drawPrep();const t=$("#prepEd");if(t){t.scrollIntoView({block:"center"});t.focus({preventScroll:true});t.setSelectionRange(0,0)}};
 window.cancelEditPrep=()=>{const t=$("#prepEd"),r=S.preps.find(p=>p.id===S.prepRound);if(t&&r&&t.value!==(r.content||"")&&!confirm("放弃未保存的修改？"))return;S.prepEdit=false;drawPrep()};
 window.saveEditPrep=async()=>{const t=$("#prepEd");const id=S.prepRound;const r=S.preps.find(p=>p.id===id);if(!t||!r)return;const v=t.value.replace(/\s+$/,"")+"\n";
   if(v.trim()&&v!==r.content)await saveRoundContent(id,v.trim()?v:"","手动编辑");S.prepEdit=false;drawPrep()};
@@ -734,7 +734,7 @@ window.drawImport=(appId,roundId)=>{if(appId)S.prepApp=appId;if(!S.apps.some(x=>
   <div class="grid2" id="im_new" ${S.prepRound?"hidden":""}><label class="f">轮次<select id="im_rname">${opt(ROUND_NAMES,"一面")}</select></label><label class="f">日期<input type="date" id="im_date" value="${todayStr()}"></label></div>
   <label class="f">纪要或逐字稿<textarea id="im_text" style="min-height:240px" placeholder="把纪要或转写全文粘贴到这里">${DEMO?esc(DEMO_TRANSCRIPT):""}</textarea></label>
   <label class="f">也可以上传文本文件（.txt / .md）<input type="file" id="im_file" accept=".txt,.md,text/plain,text/markdown" onchange="readImFile(this)"></label>
-  <div class="sub" id="aiStatus" aria-live="polite"></div>
+  <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
   <footer class="mfoot"><button class="linkbtn aiact" onclick="drawPrep()">← 返回面试准备</button><span class="spacer"></span><button class="btn pri aiact" onclick="genReview()">生成复盘</button></footer>`);
   $("#im_round").onchange=e=>{$("#im_new").hidden=!!e.target.value};
   if(keep!==null)$("#im_text").value=keep;setTimeout(()=>$("#im_text")?.focus(),0)};
@@ -780,7 +780,7 @@ function drawProfile(){
       <button class="btn sm aiact" onclick="pfTidy()" title="把编辑框里粘贴的文字整理成结构化简历">整理粘贴的文字</button>
     </div>
     <div class="pflink" id="pfLink" hidden><input id="pf_url" type="url" placeholder="粘贴简历或个人主页链接，例如作品集、个人网站、公开的 PDF"><button class="btn sm pri aiact" onclick="pfUrl()">读取</button></div>
-    <div class="sub" id="aiStatus" aria-live="polite"></div>
+    <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
     ${PF.mode==="edit"?`<textarea id="pf_resume" class="pfedit" placeholder="可以直接粘贴简历文字，再点「整理粘贴的文字」；也可以上传 PDF 或从链接读取">${esc(PF.resume)}</textarea>`
       :`<div id="pfPrev" class="md pfprev">${PF.resume?mdHTML(PF.resume):emptyBox("还没有简历。上传 PDF、从链接读取，或者切到「编辑」粘贴文字。")}</div>`}
   </section>
