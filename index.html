@@ -111,6 +111,27 @@ button,select,input,textarea{font:inherit;color:inherit}
 .cinput{display:flex;gap:8px;align-items:flex-end}.cinput textarea{flex:1;min-width:0;resize:none;border:1px solid transparent;background:var(--sunk);border-radius:var(--r-md);padding:9px 12px;font:inherit;font-size:16px;line-height:1.5;max-height:160px}
 .cinput textarea:focus{outline:none;border-color:var(--lime);background:var(--solid)}
 .quotebtn{position:fixed;z-index:40;border:0;border-radius:999px;background:var(--ink);color:var(--on-ink);padding:8px 14px;font:inherit;font-size:15px;box-shadow:var(--shadow);cursor:pointer}
+.rsel{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.rsel select{border:1px solid var(--line);background:var(--solid);border-radius:999px;padding:4px 10px;font:inherit;font-size:15px;max-width:100%}
+.doctools{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.doctools .sub{margin-left:6px}
+#prepOut .fh{cursor:pointer;position:relative}
+#prepOut .fh::before{content:"";position:absolute;left:-20px;top:.55em;border:5px solid transparent;border-top-color:var(--muted);transform-origin:50% 25%;transition:transform .15s}
+#prepOut .fh.folded::before{transform:rotate(-90deg)}
+#prepOut .fh:hover::before{border-top-color:var(--fg)}
+#prepOut .fh.folded::after{content:" …";color:var(--muted);font-weight:400}
+#prepOut{padding-left:20px}
+.modal.full{width:100%!important;max-width:none;min-height:calc(100vh - 2px);border-radius:0;padding:22px max(22px,calc((100vw - 980px)/2))}
+.mask:has(.modal.full){padding:0}
+.modal.full .chatdock,.modal.full .editfoot{margin-left:calc(-1 * max(22px,calc((100vw - 980px)/2)));margin-right:calc(-1 * max(22px,calc((100vw - 980px)/2)));padding-left:max(22px,calc((100vw - 980px)/2));padding-right:max(22px,calc((100vw - 980px)/2))}
+.rtool{position:sticky;top:0;z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--solid);padding:8px 0;border-bottom:1px solid var(--line)}
+.rtool select{border:1px solid var(--line);background:var(--solid);border-radius:var(--r-sm);padding:5px 8px;font:inherit;font-size:15px}
+.tbtn{border:1px solid var(--line);background:var(--solid);border-radius:var(--r-sm);min-width:36px;height:34px;padding:0 10px;font:inherit;font-size:15px;cursor:pointer;color:var(--fg)}
+.tbtn:hover{background:var(--sunk)}.tbtn.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.rich{min-height:min(60vh,600px);background:var(--sunk);border-radius:var(--r-md);padding:8px 18px;outline:none;border:1px solid transparent}
+.rich:focus{border-color:var(--lime);background:var(--solid)}
+.editfoot{position:sticky;bottom:-22px;z-index:3;margin:0 -22px;padding:12px 22px;background:var(--solid);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.pftabs{display:flex;gap:6px;flex-wrap:wrap}
+.verapps{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip.ver{background:var(--sage);color:var(--fg)}
 .rsec{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:16px}
 .tx summary{cursor:pointer;color:var(--muted);font-size:15px}
 .tx pre{white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--sunk);border-radius:var(--r-sm);padding:12px;font:inherit;font-size:15px}
@@ -302,7 +323,7 @@ textarea{min-height:64px;resize:vertical}
     <button data-t="reviews">面试复盘</button>
     <button data-t="offers">Offer 对比</button>
   </nav>
-  <span class="sync" id="sync">连接中…</span><button class="btn sm" id="meBtn" onclick="openProfile()" hidden>我的简历</button><button class="btn sm" id="logoutBtn" onclick="logout()" hidden>退出</button>
+  <span class="sync" id="sync">连接中…</span><button class="btn sm" id="meBtn" onclick="openProfile()" hidden>我的履历</button><button class="btn sm" id="logoutBtn" onclick="logout()" hidden>退出</button>
 </div></div></header>
 
 <main class="wrap" id="main"></main>
@@ -313,6 +334,8 @@ textarea{min-height:64px;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js"></script>
 <script>
 const STAGES=["待投递","简历评估","笔试","一面","二面","HR 面","Offer","未通过"];
 const INTERVIEW_STAGES=["一面","二面","HR 面"];
@@ -365,15 +388,17 @@ async function loadAll(){
 function dshift(n,t){const d=new Date();d.setDate(d.getDate()+n);const s=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return t?s+"T"+t:s}
 function demoData(){return{
   apps:[
-    {id:"d1",company:"星图智能（虚构）",role:"AI 产品经理",city:"新加坡",channel:"内推",appliedAt:dshift(-16),stage:"一面",nextStep:"一面：产品 sense + 项目深挖",nextAt:dshift(5,"14:00"),notes:"JD 侧重 Agent 落地",events:[{type:"笔试",at:dshift(-12,"10:00"),dur:60},{type:"一面",at:dshift(5,"14:00"),dur:60}],history:["待投递","简历评估","笔试"],progressAt:dshift(-9)},
-    {id:"d2",company:"云帆科技（虚构）",role:"Forward Deployed Engineer",city:"新加坡",channel:"官网",appliedAt:dshift(-10),stage:"二面",nextStep:"二面：系统设计",nextAt:dshift(5,"14:30"),notes:"和星图一面时间冲突，需改期",events:[{type:"一面",at:dshift(-3,"11:00"),dur:45},{type:"二面",at:dshift(5,"14:30"),dur:60}],history:["待投递","简历评估","一面"],progressAt:dshift(-3)},
+    {id:"d1",resumeId:"cv_d1",company:"星图智能（虚构）",role:"AI 产品经理",city:"新加坡",channel:"内推",appliedAt:dshift(-16),stage:"一面",nextStep:"一面：产品 sense + 项目深挖",nextAt:dshift(5,"14:00"),notes:"JD 侧重 Agent 落地",events:[{type:"笔试",at:dshift(-12,"10:00"),dur:60},{type:"一面",at:dshift(5,"14:00"),dur:60}],history:["待投递","简历评估","笔试"],progressAt:dshift(-9)},
+    {id:"d2",resumeId:"cv_d2",company:"云帆科技（虚构）",role:"Forward Deployed Engineer",city:"新加坡",channel:"官网",appliedAt:dshift(-10),stage:"二面",nextStep:"二面：系统设计",nextAt:dshift(5,"14:30"),notes:"和星图一面时间冲突，需改期",events:[{type:"一面",at:dshift(-3,"11:00"),dur:45},{type:"二面",at:dshift(5,"14:30"),dur:60}],history:["待投递","简历评估","一面"],progressAt:dshift(-3)},
     {id:"d3",company:"远山模型（虚构）",role:"Agent 产品经理",city:"北京",channel:"招聘平台",appliedAt:dshift(-20),stage:"待投递",nextStep:"等 HR 回复",nextAt:"",notes:"",events:[],history:[],progressAt:dshift(-20)},
     {id:"d4",company:"海湾出行（虚构）",role:"Senior PM, AI Platform",city:"新加坡",channel:"内推",appliedAt:dshift(-40),stage:"Offer",nextStep:"周五前回复 offer",nextAt:dshift(2,"18:00"),notes:"",events:[{type:"HR 面",at:dshift(-8,"16:00"),dur:30}],history:["待投递","简历评估","一面","二面","HR 面"],progressAt:dshift(-4)},
     {id:"d5",company:"青石数据（虚构）",role:"AI 解决方案架构师",city:"上海",channel:"官网",appliedAt:dshift(-30),stage:"未通过",nextStep:"",nextAt:"",notes:"二面后未通过",events:[],history:["待投递","简历评估","一面","二面"],progressAt:dshift(-14)}],
   reviews:[
     {id:"r1",appId:"d1",prepId:"",round:"笔试",date:dshift(-12),questions:[{type:"案例题",q:"为一款出海 AI 助手设计首月留存提升方案",answer:"先拆新用户激活路径，找到首个价值时刻，再设计引导和召回",weak:"没给出具体指标口径和实验设计"},{type:"专业题",q:"如何评估一个 Agent 的任务完成率",answer:"按任务类型定义成功标准，人工抽检 + 自动评测",weak:""}],improve:"案例题先说清目标指标和衡量方式"},
     {id:"r2",appId:"d2",prepId:"rd_d2_1",round:"一面",date:dshift(-3),questions:[{type:"行为题",q:"讲一次推动跨团队项目落地的经历",answer:"用电商项目举例，讲对齐目标和节奏",weak:"结果数据说得不够具体"},{type:"背景题",q:"为什么从产品转向 FDE",answer:"工程 + 业务的复合背景，适合一线落地",weak:""}],improve:"行为题准备 2 个带数字的 STAR 故事",insights:"团队在做企业客户的 Agent 落地，二面由技术 VP 面，会考系统设计。"}],
-  profile:[{id:"profile_me",resume:DEMO_RESUME,background:"目标：AI 产品经理，新加坡或北京；想从创作者产品转向 AI 应用层。（示例）"}],
+  profile:[{id:"profile_me",resume:DEMO_RESUME,background:"目标：AI 产品经理，新加坡或北京；想从创作者产品转向 AI 应用层。（示例）",versions:[
+    {id:"cv_d1",name:"AI 产品版",role:"AI 产品经理",content:"## 一句话定位\n6 年产品经验，做过创作者增长和 AI 工具（示例，内容为虚构）\n\n## 工作经历\n**某短视频平台｜创作者产品经理｜2021–2024**\n- 搭建创作者成长体系，中腰部创作者月留存 +6%\n\n## 项目\n- 用大模型做简历整理工具，50+ 位朋友在用"},
+    {id:"cv_d2",name:"解决方案版",role:"Forward Deployed Engineer",content:"## 一句话定位\n懂业务也能写代码的产品经理，擅长把 AI 能力落到客户场景（示例，内容为虚构）\n\n## 工作经历\n**某电商平台｜增长产品经理｜2018–2021**\n- 和工程团队一起交付新用户激活流程，首单转化 +9%\n\n## 技能\n- SQL、Python、Prompt 设计、A/B 实验"}]}],
   preps:[{id:"prep_d1",appId:"d1",round:"一面",date:dshift(5,"14:00"),interviewer:{type:"业务面（直属上级）",title:"AI 产品负责人"},focus:"产品 sense + 项目深挖",content:"# 星图智能（虚构） 一面准备\n\n> 示例内容，由模拟生成。\n\n## 一、这一轮看什么\n- **面试官**：AI 产品负责人（业务面）\n- **通常关心**：项目深挖、具体做法和数据\n\n## 二、高概率问题和答法\n**讲一个你做过的 Agent 项目**：30 秒答法：先说解决了谁的什么问题，再说怎么做、结果如何。\n\n## 五、反问问题\n- 这个岗位入职 3 个月，什么样的结果算做得好？",prev:[],updatedAt:new Date().toISOString()},
     {id:"rd_d2_1",appId:"d2",round:"一面",date:dshift(-3,"11:00"),interviewer:{type:"业务面（直属上级）",name:"王老师",title:"解决方案负责人"},focus:"",content:"# 云帆科技（虚构） 一面准备\n\n> 示例内容。\n\n## 一、这一轮看什么\n- 业务面，重点是项目深挖\n\n## 二、高概率问题和答法\n**讲一次推动跨团队项目落地的经历**：先说目标和结果，再说怎么对齐各方。",prev:[],updatedAt:new Date().toISOString()},
     {id:"rd_d2_2",appId:"d2",round:"二面",date:dshift(5,"14:30"),interviewer:{type:"部门负责人",title:"技术 VP"},focus:"系统设计",content:"",prev:[],updatedAt:new Date().toISOString()}],
@@ -409,6 +434,15 @@ window.addEventListener("focus",()=>{if(USER&&!RESETTING&&!document.querySelecto
 
 /* ---------- AI: prep material, review from transcript, refine ---------- */
 const me=()=>S.profile[0]||{};
+const versions=()=>me().versions||[];
+const verOf=id=>id&&id!=="main"?versions().find(v=>v.id===id):null;
+const appsOfVer=id=>S.apps.filter(a=>a.resumeId===id);
+const verRole=v=>v.role||appsOfVer(v.id).map(a=>a.role||a.company).filter((x,i,l)=>l.indexOf(x)===i).join("、");
+const verLabel=v=>v.name+(verRole(v)?"｜"+verRole(v):"");
+const roundResume=(a,r)=>verOf((r&&r.resumeId)||"")||((r&&r.resumeId)==="main"?null:verOf(a&&a.resumeId));
+function resumeBlock(a,r){const v=roundResume(a,r);
+  return v?`【这次投递用的简历版本：${verLabel(v)}】\n${v.content||"（空）"}\n\n【完整履历（补充参考，面试官可能问到简历之外的经历）】\n${(me().resume||"（未提供）").slice(0,8000)}`
+    :`【候选人履历】\n${me().resume||"（未提供）"}`}
 const mdHTML=md=>window.DOMPurify&&window.marked?DOMPurify.sanitize(marked.parse(md||"")):esc(md||"").replace(/\n/g,"<br>");
 const cleanMd=t=>{const i=t.indexOf("# ");return i>0?t.slice(i):t};
 const reviewsFor=a=>{const ids=S.apps.filter(x=>x.company===a.company).map(x=>x.id);return S.reviews.filter(r=>ids.includes(r.appId)).sort((x,y)=>(x.date||"").localeCompare(y.date||""))};
@@ -554,32 +588,34 @@ function earlierReviews(r){const a=S.apps.find(x=>x.id===r.appId);const own=new 
   return reviewsFor(a).filter(v=>!own.has(v.id)&&!later.has(v.id)&&(!r.date||!v.date||v.date<=r.date.slice(0,10)))}
 const ivBrief=r=>({轮次:r.round,时间:r.date||"未定",面试官:[r.interviewer&&r.interviewer.name,r.interviewer&&r.interviewer.title].filter(Boolean).join("，")||"未知",面试官类型:(r.interviewer&&r.interviewer.type)||"未知",这类面试官通常关心:IV_FOCUS[(r.interviewer||{}).type]||"",已知的本轮关注点:r.focus||""});
 
-window.openPrep=id=>{S.prepApp=id;S.prepEdit=false;CH.quote=null;CH.draft='';const rs=roundsOf(id);if(!rs.some(r=>r.id===S.prepRound))S.prepRound=(rs.find(r=>!reviewsOfRound(r).length)||rs[rs.length-1]||{}).id;drawPrep()};
+window.openPrep=id=>{S.prepApp=id;S.prepEdit=false;S.prepFull=false;CH.quote=null;CH.draft='';const rs=roundsOf(id);if(!rs.some(r=>r.id===S.prepRound))S.prepRound=(rs.find(r=>!reviewsOfRound(r).length)||rs[rs.length-1]||{}).id;drawPrep()};
 function drawPrep(){
   const a=S.apps.find(x=>x.id===S.prepApp);if(!a)return;const rs=roundsOf(a.id);const r=rs.find(x=>x.id===S.prepRound);
-  const tabs=rs.map(x=>`<button class="rtab ${x.id===S.prepRound?"on":""}" onclick="S.prepRound='${x.id}';S.prepEdit=false;CH.quote=null;CH.draft='';drawPrep()">${esc(roundLabel(x))}${reviewsOfRound(x).length?' <span class="rdot" title="已复盘">✓</span>':""}</button>`).join("");
+  const tabs=rs.map(x=>`<button class="rtab ${x.id===S.prepRound?"on":""}" onclick="S.prepRound='${x.id}';if(S.prepEdit&&prepDirty()&&!confirm('放弃未保存的修改？'))return;S.prepEdit=false;CH.quote=null;CH.draft='';drawPrep()">${esc(roundLabel(x))}${reviewsOfRound(x).length?' <span class="rdot" title="已复盘">✓</span>':""}</button>`).join("");
   let body="";
   if(!r)body=emptyBox("还没有面试轮次。每一轮单独准备：填好轮次和面试官，生成有针对性的准备材料；面完导入纪要，复盘会带进下一轮。")+`<div class="row" style="justify-content:center"><button class="btn pri" onclick="drawRoundForm()">＋ 添加第一轮</button></div>`;
   else{const rv=reviewsOfRound(r);const er=earlierReviews(r);const iv=r.interviewer||{};
     body=`<div class="rinfo"><div style="min-width:0;flex:1"><b>${esc(r.round)}</b>${r.date?` · <span class="mono">${esc(shortDT(r.date))}</span>`:""}
-      <div class="sub">${iv.type||iv.name||iv.title?`面试官：${esc([iv.name,iv.title].filter(Boolean).join("，")||"")}${iv.type?`（${esc(iv.type)}）`:""}`:"面试官信息未填"}${r.focus?` · 关注点：${esc(r.focus)}`:""}</div></div>
+      <div class="sub">${iv.type||iv.name||iv.title?`面试官：${esc([iv.name,iv.title].filter(Boolean).join("，")||"")}${iv.type?`（${esc(iv.type)}）`:""}`:"面试官信息未填"}${r.focus?` · 关注点：${esc(r.focus)}`:""}</div>${resumePick(a,r)}</div>
       <button class="btn sm ghost" onclick="drawRoundForm('${r.id}')">编辑本轮</button></div>
     <div class="prepbar">
       <button class="btn ${r.content?"":"pri"}" onclick="genPrep()">${r.content?"重新生成":"生成本轮准备材料"}</button>
       <button class="btn" onclick="drawImport('${a.id}','${r.id}')">${rv.length?"重新导入本轮纪要":"导入本轮纪要"}</button>
       ${rv.length?`<button class="btn pri" onclick="nextRound()">准备下一轮</button>`:`<button class="btn" ${r.content&&er.length?"":"disabled"} onclick="refinePrep()" title="${er.length?"":"还没有前几轮的复盘"}">根据前几轮复盘优化</button>`}
-      <span class="spacer"></span>${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}${r.prev&&r.prev.length?`<button class="linkbtn" onclick="undoPrep()">撤销上次更新</button>`:""}
+      <span class="spacer"></span>${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}<button class="btn sm ghost" id="fullBtn" onclick="togglePrepFull()">${S.prepFull?"退出全屏":"全屏"}</button>${r.prev&&r.prev.length?`<button class="linkbtn" onclick="undoPrep()">撤销上次更新</button>`:""}
     </div>
     ${er.length?`<div class="sub">会参考前面 ${er.length} 轮的复盘：${er.map(v=>esc(v.round)).join("、")}</div>`:""}
     <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
-    ${S.prepEdit?`<div class="sub">可以直接修改，也可以把已有的准备文档粘贴进来（支持 Markdown）。</div><textarea id="prepEd" class="pfedit prepedit">${esc(r.content||"")}</textarea><div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" onclick="cancelEditPrep()">取消</button><button class="btn pri" onclick="saveEditPrep()">保存</button></div>`:`<div id="prepOut" class="md">${r.content?mdHTML(r.content):emptyBox(`还没有${esc(r.round)}的准备材料。会结合投递信息、${iv.type?"面试官类型、":""}${er.length?"前几轮复盘、":""}你的简历来写。也可以点「手动填写」粘贴已有的准备文档。`)}</div>`}
+    ${S.prepEdit?editorHTML(r):`${r.content?`<div class="doctools"><button class="linkbtn" onclick="foldAll(false)">全部展开</button><button class="linkbtn" onclick="foldAll(true)">全部折叠</button><span class="sub">点标题可以折叠或展开</span></div>`:""}<div id="prepOut" class="md">${r.content?mdHTML(r.content):emptyBox(`还没有${esc(r.round)}的准备材料。会结合投递信息、${iv.type?"面试官类型、":""}${er.length?"前几轮复盘、":""}你的履历来写。也可以点「手动填写」粘贴已有的准备文档。`)}</div>`}
     <section class="rsec"><div class="evhead"><span class="evtitle">本轮纪要与复盘</span></div>
       ${rv.length?rv.map(v=>reviewHTML(v,true)+(v.transcript?`<details class="tx"><summary>查看纪要原文（${v.transcript.length} 字）</summary><pre>${esc(v.transcript)}</pre></details>`:"")).join(""):`<div class="sub">面完后点「导入本轮纪要」，自动生成复盘，并带进下一轮的准备。</div>`}
     </section>`+(r.content&&!S.prepEdit?chatDock(r):"")}
   openModal(`<div class="row"><h2 style="flex:1;min-width:0">${esc(a.company)} · 面试准备</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
   <div class="sub">${esc(a.role||"")}</div>
-  ${DEMO?`<div class="sub demo-note">示例模式：AI 结果为模拟生成，不调用 AI，也不会保存。</div>`:!me().resume?`<div class="stalebox"><span>还没填简历，生成的材料会比较泛。</span><button class="linkbtn" onclick="openProfile()">去填写</button></div>`:""}
+  ${DEMO?`<div class="sub demo-note">示例模式：AI 结果为模拟生成，不调用 AI，也不会保存。</div>`:!me().resume?`<div class="stalebox"><span>还没填履历，生成的材料会比较泛。</span><button class="linkbtn" onclick="openProfile()">去填写</button></div>`:""}
   <div class="rtabs">${tabs}<button class="rtab add" onclick="drawRoundForm()">＋ 新一轮</button></div>${body}`);
+  const m=$(".modal");if(m)m.classList.toggle("full",!!S.prepFull);
+  if(S.prepEdit)initRich(r);else applyFolds();
 }
 window.drawRoundForm=(id,preset)=>{const a=S.apps.find(x=>x.id===S.prepApp);const r=id?S.preps.find(p=>p.id===id):null;const rs=roundsOf(a.id);
   const used=new Set(rs.map(x=>x.date));const ev=(a.events||[]).filter(e=>e.at&&!used.has(e.at)).sort((x,y)=>x.at.localeCompare(y.at)).find(e=>e.at>=todayStr())||null;
@@ -615,8 +651,7 @@ ${JSON.stringify(appBrief(a),null,1)}
 【本轮面试】
 ${JSON.stringify(ivBrief(r),null,1)}
 ${er.length?`\n【前几轮面试复盘（按时间顺序）】\n${JSON.stringify(er.map(v=>({...rvBrief(v),纪要节选:(v.transcript||"").slice(0,6000)})),null,1)}\n`:""}${lastPrep?`\n【上一轮的准备材料（参考，不要照抄）】\n${lastPrep.content.slice(0,12000)}\n`:""}
-【候选人简历】
-${me().resume||"（未提供）"}
+${resumeBlock(a,r)}
 
 【候选人求职方向和背景】
 ${me().background||"（未提供）"}`}
@@ -646,10 +681,62 @@ ${prepContext(a,r)}
 【当前准备材料】
 ${r.content}`}]},"根据前几轮复盘优化")};
 window.undoPrep=async()=>{const r=structuredClone(S.preps.find(p=>p.id===S.prepRound));if(!r||!r.prev||!r.prev.length)return;const last=r.prev.shift();r.content=last.content;await save("preps",r);drawPrep();toast("已恢复到上一版")};
-window.editPrep=()=>{if(AI_BUSY){toast((AI_LABEL||"AI 还在处理")+"，完成后再编辑");return}S.prepEdit=true;drawPrep();const t=$("#prepEd");if(t){t.scrollIntoView({block:"center"});t.focus({preventScroll:true});t.setSelectionRange(0,0)}};
-window.cancelEditPrep=()=>{const t=$("#prepEd"),r=S.preps.find(p=>p.id===S.prepRound);if(t&&r&&t.value!==(r.content||"")&&!confirm("放弃未保存的修改？"))return;S.prepEdit=false;drawPrep()};
-window.saveEditPrep=async()=>{const t=$("#prepEd");const id=S.prepRound;const r=S.preps.find(p=>p.id===id);if(!t||!r)return;const v=t.value.replace(/\s+$/,"")+"\n";
-  if(v.trim()&&v!==r.content)await saveRoundContent(id,v.trim()?v:"","手动编辑");S.prepEdit=false;drawPrep()};
+function resumePick(a,r){const vs=versions();
+  if(!vs.length)return `<div class="sub" style="margin-top:4px">按完整履历准备 · <button class="linkish" onclick="openProfile()">添加简历版本</button></div>`;
+  const def=verOf(a.resumeId);
+  return `<label class="rsel"><span class="sub">按哪份简历准备</span><select onchange="setRoundResume(this.value)">
+    <option value="" ${!r.resumeId?"selected":""}>跟投递一致：${esc(def?verLabel(def):"完整履历")}</option>
+    <option value="main" ${r.resumeId==="main"?"selected":""}>完整履历</option>
+    ${vs.map(v=>`<option value="${v.id}" ${r.resumeId===v.id?"selected":""}>${esc(verLabel(v))}</option>`).join("")}</select></label>`}
+window.setRoundResume=async v=>{const r=S.preps.find(p=>p.id===S.prepRound);if(!r)return;await save("preps",{...r,resumeId:v});drawPrep()};
+
+/* fold / unfold by heading */
+const FOLD={};
+const foldKey=h=>h.tagName+":"+h.textContent.trim();
+function applyFolds(){const out=$("#prepOut");if(!out)return;const set=FOLD[S.prepRound]||(FOLD[S.prepRound]=new Set());let stack=[];
+  [...out.children].forEach(el=>{const m=/^H([1-6])$/.exec(el.tagName);
+    if(m){const L=+m[1];stack=stack.filter(x=>x<L);el.hidden=stack.length>0;el.classList.add("fh");const f=set.has(foldKey(el));el.classList.toggle("folded",f);el.setAttribute("aria-expanded",String(!f));el.tabIndex=0;if(f)stack.push(L)}
+    else el.hidden=stack.length>0})}
+function toggleFold(h){const set=FOLD[S.prepRound]||(FOLD[S.prepRound]=new Set());const k=foldKey(h);set.has(k)?set.delete(k):set.add(k);applyFolds()}
+document.addEventListener("click",e=>{const h=e.target.closest&&e.target.closest("#prepOut .fh");if(!h)return;const sel=getSelection();if(sel&&!sel.isCollapsed)return;toggleFold(h)});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("#prepOut .fh")){e.preventDefault();toggleFold(e.target)}});
+window.foldAll=fold=>{const out=$("#prepOut");if(!out)return;const set=new Set();if(fold)out.querySelectorAll(":scope>h2,:scope>h3,:scope>h4,:scope>h5,:scope>h6").forEach(h=>set.add(foldKey(h)));FOLD[S.prepRound]=set;applyFolds()};
+window.togglePrepFull=()=>{S.prepFull=!S.prepFull;const m=$(".modal");if(m)m.classList.toggle("full",S.prepFull);const b=$("#fullBtn");if(b)b.textContent=S.prepFull?"退出全屏":"全屏"};
+
+/* rich-text editor: bold, headings, lists; stored as Markdown */
+let TD=null,RT_INIT="",RT_RANGE=null;
+const canRich=()=>!!(window.TurndownService&&document.execCommand);
+function td(){if(TD)return TD;TD=new TurndownService({headingStyle:"atx",bulletListMarker:"-",strongDelimiter:"**",emDelimiter:"*",codeBlockStyle:"fenced"});
+  if(window.turndownPluginGfm)TD.use(turndownPluginGfm.gfm);return TD}
+const htmlToMd=h=>td().turndown(DOMPurify.sanitize(h)).replace(/^(\s*)([-*+]|\d+\.)\s{2,}/gm,"$1$2 ").replace(/\[( |x)\] {2,}/g,"[$1] ").replace(/\n{3,}/g,"\n\n").trim()+"\n";
+function editorHTML(r){const md=S.prepDraft!=null?S.prepDraft:(r.content||"");
+  const foot=`<div class="editfoot"><span class="sub">${S.prepSrc?"Markdown 源码：适合粘贴整份文档":"选中文字后用上面的按钮设置格式；也可以直接粘贴文档"}</span><span class="spacer"></span><button class="btn" onclick="cancelEditPrep()">取消</button><button class="btn pri" onclick="saveEditPrep()">保存</button></div>`;
+  if(S.prepSrc)return `<div class="rtool"><span class="sub">Markdown 源码</span><span class="spacer"></span>${canRich()?`<button class="tbtn" onclick="toggleSrc()">回到富文本</button>`:""}</div><textarea id="prepEd" class="pfedit prepedit">${esc(md)}</textarea>${foot}`;
+  const b=(cmd,label,title)=>`<button class="tbtn" onmousedown="event.preventDefault()" onclick="rtCmd('${cmd}')" title="${title}">${label}</button>`;
+  return `<div class="rtool" role="toolbar" aria-label="格式">
+    <select id="rtBlock" onchange="rtBlock(this.value)" title="段落格式" aria-label="段落格式"><option value="p">正文</option><option value="h1">标题 1</option><option value="h2">标题 2</option><option value="h3">标题 3</option><option value="h4">标题 4</option></select>
+    ${b("bold","<b>B</b>","加粗（⌘B / Ctrl+B）")}${b("insertUnorderedList","• 列表","无序列表")}${b("insertOrderedList","1. 列表","有序列表")}
+    <span class="spacer"></span><button class="tbtn" onclick="toggleSrc()" title="切换到 Markdown 源码">Markdown 源码</button></div>
+  <div id="prepRich" class="md rich" contenteditable="true" spellcheck="false">${md.trim()?mdHTML(md):"<p><br></p>"}</div>${foot}`}
+function initRich(r){const el=$("#prepRich");if(!el){const t=$("#prepEd");if(t&&!S.prepFocused){t.focus();t.setSelectionRange(0,0);S.prepFocused=true}return}
+  RT_INIT=el.innerHTML;
+  el.addEventListener("paste",e=>{const cd=e.clipboardData;if(!cd)return;const html=cd.getData("text/html"),txt=cd.getData("text/plain");
+    if(!html&&txt&&/(^|\n)(#{1,6} |[-*+] |\d+\. |\|.*\|)|\*\*[^*]+\*\*/.test(txt)){e.preventDefault();document.execCommand("insertHTML",false,DOMPurify.sanitize(marked.parse(txt)))}});
+  if(!S.prepFocused){el.focus();S.prepFocused=true}}
+document.addEventListener("selectionchange",()=>{const el=$("#prepRich");if(!el)return;const sel=getSelection();if(!sel.rangeCount||!el.contains(sel.anchorNode))return;
+  RT_RANGE=sel.getRangeAt(0).cloneRange();let n=sel.anchorNode;n=n.nodeType===1?n:n.parentNode;const blk=n.closest&&n.closest("h1,h2,h3,h4,p,li,td,th");
+  const s=$("#rtBlock");if(s){const t=blk?blk.tagName.toLowerCase():"p";s.value=/^h[1-4]$/.test(t)?t:"p"}});
+function rtRestore(){const el=$("#prepRich");if(!el)return false;el.focus();if(RT_RANGE&&el.contains(RT_RANGE.startContainer)){const sel=getSelection();sel.removeAllRanges();sel.addRange(RT_RANGE)}return true}
+window.rtCmd=cmd=>{if(rtRestore())document.execCommand(cmd,false,null)};
+window.rtBlock=v=>{if(rtRestore())document.execCommand("formatBlock",false,"<"+v+">")};
+const curEditMd=()=>{const el=$("#prepRich");if(el)return el.innerHTML===RT_INIT?null:htmlToMd(el.innerHTML);const t=$("#prepEd");return t?t.value:null};
+function prepDirty(){const r=S.preps.find(p=>p.id===S.prepRound);const md=curEditMd();if(md==null)return S.prepDraft!=null&&S.prepDraft!==(r&&r.content||"");return md.trim()!==(r&&r.content||"").trim()}
+window.toggleSrc=()=>{const md=curEditMd();if(md!=null)S.prepDraft=md;S.prepSrc=!S.prepSrc;S.prepFocused=false;drawPrep()};
+window.editPrep=()=>{if(AI_BUSY){toast((AI_LABEL||"AI 还在处理")+"，完成后再编辑");return}S.prepEdit=true;S.prepDraft=null;S.prepSrc=!canRich();S.prepFocused=false;drawPrep();const t=$("#prepRich")||$("#prepEd");if(t)t.scrollIntoView({block:"start"})};
+window.cancelEditPrep=()=>{if(prepDirty()&&!confirm("放弃未保存的修改？"))return;S.prepEdit=false;S.prepDraft=null;drawPrep()};
+window.saveEditPrep=async()=>{const id=S.prepRound;const r=S.preps.find(p=>p.id===id);if(!r)return;let md=curEditMd();if(md==null)md=S.prepDraft;
+  if(md!=null&&md.trim()&&md.trim()!==(r.content||"").trim())await saveRoundContent(id,md.replace(/\s+$/,"")+"\n","手动编辑");
+  S.prepEdit=false;S.prepDraft=null;drawPrep()};
 window.copyPrep=()=>{const r=S.preps.find(p=>p.id===S.prepRound);navigator.clipboard.writeText(r.content).then(()=>toast("已复制"),()=>toast("复制失败，请手动选中复制"))};
 
 /* ---------- discuss & edit the prep doc with AI: quote a passage, send a comment, AI rewrites that passage ---------- */
@@ -767,31 +854,51 @@ ${text.slice(0,200000)}`}]},t=>{const s=$("#aiStatus");if(s)s.textContent=`正�
 
 let PF=null;
 const RESUME_SYS="你是简历整理助手。把材料整理成一份结构化的中文简历摘要，供之后生成面试准备材料使用。只依据材料，不编造、不润色夸大；所有数字、公司名、时间原样保留；材料是英文的也用中文整理，专有名词保留原文。不要写电话、邮箱、住址等联系方式。只输出 Markdown 本身。结构：## 一句话定位 / ## 工作经历（每段：公司｜岗位｜时间，下面列关键成果） / ## 项目 / ## 教育 / ## 技能与证书。";
-window.openProfile=()=>{const m=me();PF={resume:m.resume||"",background:m.background||"",mode:m.resume?"preview":"edit"};drawProfile()};
-function drawProfile(){
-  openModal(`<div class="row"><h2 style="flex:1">我的简历</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
-  <div class="sub">生成准备材料时会用到。只保存在你自己的账号里。</div>
+const pfCur=()=>PF.docs.find(d=>d.id===PF.tab)||PF.docs[0];
+window.openProfile=(opt={})=>{const m=me();
+  PF={docs:[{id:"main",name:"完整履历",content:m.resume||""},...versions().map(v=>({...v}))],background:m.background||"",tab:"main",mode:m.resume?"preview":"edit",links:{},removed:[]};
+  if(opt.tab&&PF.docs.some(d=>d.id===opt.tab))PF.tab=opt.tab;
+  if(opt.newFor){const a=S.apps.find(x=>x.id===opt.newFor);pfNewVer(a);return}
+  if(PF.tab!=="main")PF.mode=pfCur().content?"preview":"edit";
+  drawProfile()};
+function pfNewVer(a){const d={id:newId("cv"),name:a?a.company.replace(/（.*?）/,"")+"版":"",role:a?[a.role,a.company&&"（"+a.company.replace(/（.*?）/,"")+"）"].filter(Boolean).join(""):"",content:"",isNew:true};
+  PF.docs.push(d);PF.tab=d.id;PF.mode="edit";if(a)PF.links[a.id]=d.id;drawProfile()}
+window.pfAddVer=()=>{pfSync();pfNewVer(null)};
+window.pfTab=id=>{pfSync();PF.tab=id;PF.mode=pfCur().content?"preview":"edit";drawProfile()};
+window.pfDelVer=()=>{const d=pfCur();if(d.id==="main")return;const n=appsOfVer(d.id).length;
+  if(!confirm(`删除简历版本「${d.name||"未命名"}」？${n?`有 ${n} 条投递用了它，删除后这些投递会改为未指定。`:""}`))return;
+  PF.docs=PF.docs.filter(x=>x!==d);if(!d.isNew)PF.removed.push(d.id);Object.keys(PF.links).forEach(k=>{if(PF.links[k]===d.id)delete PF.links[k]});PF.tab="main";PF.mode="preview";drawProfile()};
+function drawProfile(){const d=pfCur();const isMain=d.id==="main";
+  const used=isMain?[]:[...appsOfVer(d.id).filter(a=>!(a.id in PF.links)||PF.links[a.id]===d.id),...Object.keys(PF.links).filter(k=>PF.links[k]===d.id).map(k=>S.apps.find(a=>a.id===k)).filter(a=>a&&a.resumeId!==d.id)];
+  openModal(`<div class="row"><h2 style="flex:1">我的履历</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
+  <div class="sub">完整履历放所有经历；按岗位调整过的简历存成不同版本，投递记录里可以选用哪一版，准备面试时也可以按某一版来准备。只保存在你自己的账号里。</div>
+  <div class="pftabs rtabs">${PF.docs.map(x=>`<button class="rtab ${x.id===d.id?"on":""}" onclick="pfTab('${x.id}')">${esc(x.id==="main"?"完整履历":(x.name||"未命名版本"))}</button>`).join("")}<button class="rtab add" onclick="pfAddVer()">＋ 新增简历版本</button></div>
+  ${isMain?"":`<div class="grid2"><label class="f">版本名称<input id="pf_vname" value="${esc(d.name||"")}" placeholder="例如：AI 产品版"></label>
+    <label class="f">对应投递岗位<input id="pf_vrole" value="${esc(d.role||"")}" placeholder="例如：AI 产品经理（TapNow、Kimi）"></label></div>
+    <div class="verapps"><span class="sub">用这份简历投递的：</span>${used.length?used.map(a=>`<span class="chip">${esc(a.company.replace(/（.*?）/,""))} · ${esc(a.role||"")}</span>`).join(""):`<span class="sub">还没有。在投递记录里选「投递的简历」就会显示在这里。</span>`}</div>`}
   <section class="evsec" style="border-top:0;padding-top:0">
-    <div class="evhead"><span class="evtitle">简历</span>
+    <div class="evhead"><span class="evtitle">${isMain?"完整履历":"简历内容"}</span>
       <div class="seg" id="pfSeg"><button class="${PF.mode==="preview"?"on":""}" onclick="pfMode('preview')">预览</button><button class="${PF.mode==="edit"?"on":""}" onclick="pfMode('edit')">编辑</button></div></div>
     <div class="pfsrc">
       <label class="btn sm aiact" for="pf_pdf">上传 PDF</label><input type="file" id="pf_pdf" accept="application/pdf,.pdf" hidden onchange="pfPdf(this)">
       <button class="btn sm aiact" onclick="pfLinkToggle()">从链接读取</button>
-      <button class="btn sm aiact" onclick="pfTidy()" title="把编辑框里粘贴的文字整理成结构化简历">整理粘贴的文字</button>
+      <button class="btn sm aiact" onclick="pfTidy()" title="把编辑框里粘贴的文字整理成结构化内容">整理粘贴的文字</button>
     </div>
     <div class="pflink" id="pfLink" hidden><input id="pf_url" type="url" placeholder="粘贴简历或个人主页链接，例如作品集、个人网站、公开的 PDF"><button class="btn sm pri aiact" onclick="pfUrl()">读取</button></div>
     <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
-    ${PF.mode==="edit"?`<textarea id="pf_resume" class="pfedit" placeholder="可以直接粘贴简历文字，再点「整理粘贴的文字」；也可以上传 PDF 或从链接读取">${esc(PF.resume)}</textarea>`
-      :`<div id="pfPrev" class="md pfprev">${PF.resume?mdHTML(PF.resume):emptyBox("还没有简历。上传 PDF、从链接读取，或者切到「编辑」粘贴文字。")}</div>`}
+    ${PF.mode==="edit"?`<textarea id="pf_resume" class="pfedit" placeholder="可以直接粘贴文字，再点「整理粘贴的文字」；也可以上传 PDF 或从链接读取">${esc(d.content||"")}</textarea>`
+      :`<div id="pfPrev" class="md pfprev">${d.content?mdHTML(d.content):emptyBox(isMain?"还没有履历。上传 PDF、从链接读取，或者切到「编辑」粘贴文字。":"这个版本还没有内容。上传这一版的 PDF，或者切到「编辑」粘贴。")}</div>`}
   </section>
-  <label class="f">求职方向和背景（目标岗位、城市、看机会的原因等）<textarea id="pf_bg" style="min-height:100px">${esc(PF.background)}</textarea></label>
-  <footer class="mfoot"><span class="sub">AI 整理后可以先预览，再切到「编辑」修改</span><span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri aiact" onclick="saveProfile()">保存</button></footer>`)}
-const pfSync=()=>{const r=$("#pf_resume");if(r&&r.tagName==="TEXTAREA")PF.resume=r.value;const g=$("#pf_bg");if(g&&g.tagName==="TEXTAREA")PF.background=g.value};
+  ${isMain?`<label class="f">求职方向和背景（目标岗位、城市、看机会的原因等）<textarea id="pf_bg" style="min-height:100px">${esc(PF.background)}</textarea></label>`:""}
+  <footer class="mfoot">${isMain?`<span class="sub">AI 整理后可以先预览，再切到「编辑」修改</span>`:`<button class="linkbtn danger" onclick="pfDelVer()">删除这个版本</button>`}<span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri aiact" onclick="saveProfile()">保存</button></footer>`)}
+const pfSync=()=>{const d=pfCur();const r=$("#pf_resume");if(r&&r.tagName==="TEXTAREA")d.content=r.value;const g=$("#pf_bg");if(g&&g.tagName==="TEXTAREA")PF.background=g.value;
+  const n=$("#pf_vname");if(n)d.name=n.value.trim();const ro=$("#pf_vrole");if(ro)d.role=ro.value.trim()};
 window.pfMode=m=>{pfSync();PF.mode=m;drawProfile()};
 window.pfLinkToggle=()=>{const el=$("#pfLink");el.hidden=!el.hidden;if(!el.hidden)$("#pf_url").focus()};
-async function pfRun(label,payload){if(AI_BUSY)return;pfSync();PF.mode="preview";drawProfile();busy(true,label);
-  try{const t=await aiStream({max_tokens:6000,system:RESUME_SYS,...payload},t=>{const el=$("#pfPrev");if(el)el.innerHTML=mdHTML(t)});
-    PF.resume=t.trim();busy(false);drawProfile();toast("已整理好，确认无误后点「保存」")}
+async function pfRun(label,payload){if(AI_BUSY)return;pfSync();const d=pfCur();PF.mode="preview";drawProfile();busy(true,label);
+  const sys=d.id==="main"?RESUME_SYS:RESUME_SYS+" 这是针对某个岗位调整过的简历版本：保留原文的措辞、顺序和取舍，只整理格式，不要补充材料里没有的经历。";
+  try{const t=await aiStream({max_tokens:6000,system:sys,...payload},t=>{const el=$("#pfPrev");if(el&&pfCur()===d)el.innerHTML=mdHTML(t)});
+    d.content=t.trim();busy(false);if(pfCur()===d)drawProfile();toast("已整理好，确认无误后点「保存」")}
   catch(e){busy(false);const s=$("#aiStatus");if(s)s.textContent=e.message;toast(e.message)}}
 window.pfPdf=inp=>{const f=inp.files&&inp.files[0];if(!f)return;
   if(f.size>8*1024*1024){toast("PDF 超过 8MB，请压缩后再上传");return}
@@ -800,9 +907,14 @@ window.pfPdf=inp=>{const f=inp.files&&inp.files[0];if(!f)return;
   r.onerror=()=>toast("读取文件失败");r.readAsDataURL(f)};
 window.pfUrl=()=>{const u=$("#pf_url").value.trim();if(!/^https?:\/\//.test(u)){toast("请粘贴以 http 或 https 开头的链接");return}
   pfRun("正在读取链接并整理…",{fetch_url:u,messages:[{role:"user",content:"上面是我的简历或个人主页，请按要求整理。"}]})};
-window.pfTidy=()=>{pfSync();if(PF.resume.trim().length<50){PF.mode="edit";drawProfile();toast("先在「编辑」里粘贴简历文字");return}
-  pfRun("正在整理…",{messages:[{role:"user",content:"这是我的简历文字，请按要求整理。\n\n"+PF.resume}]})};
-window.saveProfile=async()=>{pfSync();await save("profile",{id:"profile_me",resume:PF.resume.trim(),background:PF.background.trim()});closeModal()};
+window.pfTidy=()=>{pfSync();if((pfCur().content||"").trim().length<50){PF.mode="edit";drawProfile();toast("先在「编辑」里粘贴简历文字");return}
+  pfRun("正在整理…",{messages:[{role:"user",content:"这是我的简历文字，请按要求整理。\n\n"+pfCur().content}]})};
+window.saveProfile=async()=>{pfSync();const main=PF.docs[0];let n=0;
+  const vs=PF.docs.slice(1).map(d=>({id:d.id,name:d.name||("简历版本 "+(++n)),role:d.role||"",content:(d.content||"").trim(),updatedAt:d.isNew||d.content!==(verOf(d.id)||{}).content?new Date().toISOString():d.updatedAt}));
+  await save("profile",{...me(),id:"profile_me",resume:(main.content||"").trim(),background:PF.background.trim(),versions:vs});
+  for(const a of S.apps){const want=a.id in PF.links?PF.links[a.id]:(PF.removed.includes(a.resumeId)?"":a.resumeId);
+    if((want||"")!==(a.resumeId||""))await save("apps",{...a,resumeId:want})}
+  closeModal()};
 
 /* ---------- tabs ---------- */
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.tab=b.dataset.t;try{history.replaceState(null,"","#"+S.tab)}catch(_){}render()});
@@ -933,7 +1045,7 @@ function listHTML(){
     <div class="ahead"><span class="avatar">${avatarOf(a.company)}</span><div style="min-width:0;flex:1"><div class="co">${esc(a.company.replace(/（.*?）/,""))}</div><div class="sub one">${esc(a.role)}</div></div>${stageChip(a)}</div>
     ${progBar(a)}
     ${a.nextStep&&!isClosed(a)||a.stage==="Offer"&&a.nextStep?`<div class="nextline"><span class="nl-ic">${ICON.clock}</span><span class="one">${esc(a.nextStep)}</span>${a.nextAt?`<span class="nl-t">${shortDT(a.nextAt)}</span>`:""}<button class="donebtn" onclick="doneStep('${a.id}')" title="标记完成" aria-label="标记完成：${esc(a.nextStep)}">✓</button></div>`:""}
-    <div class="afoot"><span>${esc(a.city)}</span><span>${esc(a.channel)}</span>${isStale(a)?`<span class="chip stale">${d} 天无进展</span>`:""}<span class="spacer"></span><button class="btn sm ghost" onclick="openPrep('${a.id}')">${prepOf(a.id)?"准备材料":"准备"}</button>${rc?`<button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘 ${rc}</button>`:`<button class="btn sm ghost" onclick="editReview(null,'${a.id}')">写复盘</button>`}</div></article>`}).join("")}</div>`;
+    <div class="afoot"><span>${esc(a.city)}</span><span>${esc(a.channel)}</span>${verOf(a.resumeId)?`<span class="chip ver" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}${isStale(a)?`<span class="chip stale">${d} 天无进展</span>`:""}<span class="spacer"></span><button class="btn sm ghost" onclick="openPrep('${a.id}')">${prepOf(a.id)?"准备材料":"准备"}</button>${rc?`<button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘 ${rc}</button>`:`<button class="btn sm ghost" onclick="editReview(null,'${a.id}')">写复盘</button>`}</div></article>`}).join("")}</div>`;
 }
 function boardHTML(){
   return `<div class="board">${STAGES.map(st=>{const list=S.apps.filter(a=>a.stage===st);
@@ -945,7 +1057,7 @@ function cardHTML(a){
   return `<div class="card ${isStale(a)?"stale":""}" draggable="true" tabindex="0" ondragstart="event.dataTransfer.setData('text/plain','${a.id}')" onclick="if(!event.target.closest('button'))editApp('${a.id}')">
     <div class="ahead"><div style="min-width:0;flex:1"><div class="co one">${esc(a.company.replace(/（.*?）/,""))}</div><div class="sub one">${esc(a.role)} · ${esc(a.city)}</div></div>${canNext?`<button class="nextbtn" onclick="moveStage('${a.id}','${STAGES[i+1]}')" title="移到「${STAGES[i+1]}」" aria-label="移到下一阶段：${STAGES[i+1]}">→</button>`:""}</div>
     ${progBar(a)}${a.nextStep?`<div class="next one">${esc(a.nextStep)}</div>`:""}
-    ${isStale(a)?`<div><span class="chip stale">${daysSince(a.progressAt||a.appliedAt)} 天无进展</span></div>`:""}<div class="afoot" style="justify-content:flex-end"><button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button>${rc?`<button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘 ${rc}</button>`:""}</div></div>`;
+    ${isStale(a)?`<div><span class="chip stale">${daysSince(a.progressAt||a.appliedAt)} 天无进展</span></div>`:""}<div class="afoot" style="justify-content:flex-end">${verOf(a.resumeId)?`<span class="chip ver" style="margin-right:auto" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}<button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button>${rc?`<button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘 ${rc}</button>`:""}</div></div>`;
 }
 window.dropCard=(e,st)=>{e.preventDefault();e.currentTarget.classList.remove("over");moveStage(e.dataTransfer.getData("text/plain"),st)};
 window.moveStage=(id,st)=>{const a=S.apps.find(x=>x.id===id);if(!a||a.stage===st)return;const o=structuredClone(a);o.history=[...(o.history||[]),o.stage];o.stage=st;o.progressAt=todayStr();save("apps",o)};
@@ -976,10 +1088,12 @@ function drawAppModal(isNew){
     <label class="f">岗位<input id="f_role" value="${esc(a.role)}"></label>
     <label class="f">城市<input id="f_city" value="${esc(a.city)}"></label>
     <label class="f">投递渠道<select id="f_channel">${opt(CHANNELS,a.channel)}</select></label>
+    <label class="f">投递的简历<select id="f_resumeId" onchange="if(this.value==='__new'){newVerFromApp()}else{syncApp();drawAppModal(${isNew})}"><option value="">未指定（完整履历）</option>${versions().map(v=>`<option value="${v.id}" ${a.resumeId===v.id?"selected":""}>${esc(verLabel(v))}</option>`).join("")}<option value="__new">＋ 新增简历版本…</option></select></label>
     <label class="f">投递日期<input type="date" id="f_appliedAt" value="${esc(a.appliedAt)}"></label>
     <label class="f">阶段<select id="f_stage">${opt(STAGES,a.stage)}</select></label>
     <label class="f">下一步事项<input id="f_nextStep" value="${esc(a.nextStep)}"></label>
     <label class="f">下一步时间<input type="datetime-local" id="f_nextAt" value="${esc(a.nextAt)}"></label>
+    ${verOf(a.resumeId)?`<details class="tx full"><summary>查看投递的简历：${esc(verLabel(verOf(a.resumeId)))}</summary><div class="md pfprev">${verOf(a.resumeId).content?mdHTML(verOf(a.resumeId).content):'<p class="sub">这个版本还没有内容，去「我的履历」里补充。</p>'}</div></details>`:""}
     <label class="f full">备注<textarea id="f_notes">${esc(a.notes)}</textarea></label>${(a.log||[]).length?`<div class="full"><div class="lbl" style="margin-bottom:6px">已完成</div><div class="donelog">${[...a.log].reverse().map(l=>`<div><span class="mono sub">${+l.date.slice(5,7)}/${+l.date.slice(8,10)}</span><span>✓ ${esc(l.text)}</span></div>`).join("")}</div></div>`:""}
   </div>
   <section class="evsec"><div class="evhead"><span class="evtitle">笔试 / 面试安排</span><button class="linkbtn" onclick="syncApp();draft.events.push({type:'一面',at:'',dur:60});drawAppModal(${isNew})">＋ 添加安排</button></div>
@@ -991,7 +1105,7 @@ function drawAppModal(isNew){
   </div>`).join(""):`<div class="sub">还没有安排。</div>`}</section>
   <footer class="mfoot">${isNew?"":`<button class="linkbtn danger" id="delBtn" onclick="confirmDel('apps','${a.id}',this)">删除这条投递</button>`}<span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="commitApp()">保存</button></footer>`);
 }
-window.syncApp=()=>{const a=draft;["company","role","city","channel","appliedAt","stage","nextStep","nextAt","notes"].forEach(k=>{const el=$("#f_"+k);if(el)a[k]=el.value.trim()});
+window.syncApp=()=>{const a=draft;["company","role","city","channel","resumeId","appliedAt","stage","nextStep","nextAt","notes"].forEach(k=>{const el=$("#f_"+k);if(el)a[k]=el.value.trim()});
   (a.events||[]).forEach((e,i)=>{if($("#ev_t"+i)){e.type=$("#ev_t"+i).value;e.at=$("#ev_a"+i).value;e.dur=+$("#ev_d"+i).value||60}})};
 window.commitApp=()=>{syncApp();const a=draft;if(!a.company){toast("请填写公司");return}
   const old=S.apps.find(x=>x.id===a.id);
@@ -1002,6 +1116,8 @@ window.commitApp=()=>{syncApp();const a=draft;if(!a.company){toast("请填写公
   if(old&&old.stage!==a.stage){a.history=[...(a.history||[]),old.stage];a.progressAt=todayStr()}
   else if(old&&(old.nextStep!==a.nextStep||old.nextAt!==a.nextAt||JSON.stringify(old.events)!==JSON.stringify(a.events)))a.progressAt=todayStr();
   delete a.example;save("apps",a);closeModal()};
+window.newVerFromApp=()=>{syncApp();if(draft.resumeId==="__new")draft.resumeId="";if(!draft.company){toast("先填写公司");drawAppModal(!S.apps.some(x=>x.id===draft.id));return}
+  const id=draft.id;commitApp();openProfile({newFor:id})};
 window.doneStep=id=>{const a=S.apps.find(x=>x.id===id);if(!a)return;const i=STAGES.indexOf(a.stage);const nx=!isClosed(a)&&i<6?STAGES[i+1]:null;
   openModal(`<h2>完成这一步</h2>
   <div class="nextline"><span class="nl-ic">✓</span><span><b>${esc(a.nextStep)}</b><span class="sub"> · ${esc(a.company.replace(/（.*?）/,""))}</span></span></div>
