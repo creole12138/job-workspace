@@ -121,6 +121,9 @@ button,select,input,textarea{font:inherit;color:inherit}
 #prepOut{padding-left:20px}
 .modal.full{width:100%!important;max-width:none;min-height:calc(100vh - 2px);border-radius:0;padding:22px max(22px,calc((100vw - 980px)/2))}
 .mask:has(.modal.full){padding:0}
+.modal.full>:not(.docsec):not(.chatdock){display:none!important}
+.modal.full .docsec{border-top:0;padding-top:0}
+.phead{flex-wrap:wrap}
 .modal.full .chatdock,.modal.full .editfoot{margin-left:calc(-1 * max(22px,calc((100vw - 980px)/2)));margin-right:calc(-1 * max(22px,calc((100vw - 980px)/2)));padding-left:max(22px,calc((100vw - 980px)/2));padding-right:max(22px,calc((100vw - 980px)/2))}
 .rtool{position:sticky;top:0;z-index:3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--solid);padding:8px 0;border-bottom:1px solid var(--line)}
 .rtool select{border:1px solid var(--line);background:var(--solid);border-radius:var(--r-sm);padding:5px 8px;font:inherit;font-size:15px}
@@ -624,11 +627,10 @@ function drawPrep(){
         <span class="rkl">参考复盘</span>${er.length?`<details class="tx refrv"><summary>前几轮：${er.map(v=>esc(v.round)).join("、")}（准备材料会参考这些纪要和复盘）</summary>${er.map(v=>reviewHTML(v,true)+(v.transcript?`<details class="tx"><summary>查看${esc(v.round)}纪要原文（${v.transcript.length} 字）</summary><pre>${esc(v.transcript)}</pre></details>`:"")).join("")}</details>`:`<span class="sub">还没有前几轮的复盘。面完后在投递卡片的「复盘」里导入纪要。</span>`}
       </div>
     </section>
-    <section class="psec">
+    <section class="psec docsec">
       <div class="phead"><h3 class="ptitle">面试准备材料</h3><span class="spacer"></span>
-        ${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}
+        ${S.prepEdit?"":`${er.length&&r.content?`<button class="btn sm ghost aiact" onclick="refinePrep()">根据前几轮复盘优化</button>`:""}<button class="btn sm ${r.content?"ghost":"pri"} aiact" onclick="genPrep()">${r.content?"重新生成":"生成准备材料"}</button>`}${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}
         <button class="ibtn" id="fullBtn" onclick="togglePrepFull()" title="${S.prepFull?"退出全屏":"全屏"}" aria-label="${S.prepFull?"退出全屏":"全屏"}">${S.prepFull?ICON_EXIT:ICON_FULL}</button></div>
-      ${S.prepEdit?"":`<div class="prepbar"><button class="btn ${r.content?"":"pri"}" onclick="genPrep()">${r.content?"重新生成":"生成本轮准备材料"}</button>${er.length&&r.content?`<button class="btn" onclick="refinePrep()">根据前几轮复盘优化</button>`:""}</div>`}
       <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
       ${S.prepEdit?editorHTML(r):`<div class="docbox"><div id="prepOut" class="md">${r.content?mdHTML(r.content):emptyBox(`还没有${esc(r.round)}的准备材料。会结合投递信息、${iv.type?"面试官类型、":""}${er.length?"前几轮复盘、":""}你的履历来写。也可以点「手动填写」粘贴已有的准备文档。`)}</div></div>`}
     </section>`+(r.content&&!S.prepEdit?chatDock(r):"")}
