@@ -706,12 +706,13 @@ ${prepContext(a,r)}
 ${r.content}`}]},"根据前几轮复盘优化")};
 window.undoPrep=async()=>{const r=structuredClone(S.preps.find(p=>p.id===S.prepRound));if(!r||!r.prev||!r.prev.length)return;const last=r.prev.shift();r.content=last.content;await save("preps",r);drawPrep();toast("已恢复到上一版")};
 function resumePick(a,r){const vs=versions();
-  if(!vs.length)return `<div class="sub" style="margin-top:4px">按完整履历准备 · <button class="linkish" onclick="openProfile()">添加简历版本</button></div>`;
+  const add=`<button class="btn sm ghost" onclick="openProfile({add:true})">＋ 添加简历版本</button>`;
+  if(!vs.length)return `<div class="rsel"><span>完整履历</span>${add}</div>`;
   const def=verOf(a.resumeId);
   return `<label class="rsel"><span class="sub">按哪份简历准备</span><select onchange="setRoundResume(this.value)">
     <option value="" ${!r.resumeId?"selected":""}>跟投递一致：${esc(def?verLabel(def):"完整履历")}</option>
     <option value="main" ${r.resumeId==="main"?"selected":""}>完整履历</option>
-    ${vs.map(v=>`<option value="${v.id}" ${r.resumeId===v.id?"selected":""}>${esc(verLabel(v))}</option>`).join("")}</select></label>`}
+    ${vs.map(v=>`<option value="${v.id}" ${r.resumeId===v.id?"selected":""}>${esc(verLabel(v))}</option>`).join("")}</select>${add}</label>`}
 window.setRoundResume=async v=>{const r=S.preps.find(p=>p.id===S.prepRound);if(!r)return;await save("preps",{...r,resumeId:v});drawPrep()};
 
 /* fold / unfold by heading */
@@ -883,6 +884,7 @@ window.openProfile=(opt={})=>{const m=me();
   PF={docs:[{id:"main",name:"完整履历",content:m.resume||""},...versions().map(v=>({...v}))],background:m.background||"",tab:"main",mode:m.resume?"preview":"edit",links:{},removed:[]};
   if(opt.tab&&PF.docs.some(d=>d.id===opt.tab))PF.tab=opt.tab;
   if(opt.newFor){const a=S.apps.find(x=>x.id===opt.newFor);pfNewVer(a);return}
+  if(opt.add){pfNewVer(null);return}
   if(PF.tab!=="main")PF.mode=pfCur().content?"preview":"edit";
   drawProfile()};
 function pfNewVer(a){const d={id:newId("cv"),name:a?a.company.replace(/（.*?）/,"")+"版":"",role:a?[a.role,a.company&&"（"+a.company.replace(/（.*?）/,"")+"）"].filter(Boolean).join(""):"",content:"",isNew:true};
