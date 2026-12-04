@@ -276,7 +276,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .calleg{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;color:var(--muted)}
 .calleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .evc{overflow:hidden}
-.evc.todo{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.evc.evtodo{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--ink)}
 .lg-todo{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .lg-int{background:var(--ink)}.lg-test{background:var(--lime)}.lg-clash{background:var(--bad)}
 .donebtn{width:30px;height:30px;flex:none;border-radius:999px;border:1.5px solid var(--line);background:var(--solid);color:var(--muted);cursor:pointer;font-size:16px;display:grid;place-items:center;padding:0}
@@ -1044,7 +1044,7 @@ function calCard(){
   for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const ds=dstr(d);
     const day=ev.filter(e=>e.at.slice(0,10)===ds).sort((a,b)=>a.start-b.start);
     const cls=[d.getMonth()!==m?"out":"",ds===tStr?"today":"",day.length?(day.some(e=>e.clash)?"has clash":"has"):"",ds<tStr?"past":"",S.calSel===ds?"sel":""].join(" ");
-    cells+=`<button class="cc ${cls}" onclick="S.calSel=S.calSel==='${ds}'?null:'${ds}';render()" aria-label="${ds}，${day.length} 场"><span class="d">${d.getDate()}</span>${day.slice(0,2).map(e=>`<span class="evc ${e.clash?"clash":e.todo?"todo":e.type==="笔试"?"test":""}" title="${esc(e.at.slice(11,16)+" "+e.app.company+" "+e.type)}"><span class="txt"><b>${e.at.slice(11,16)} ${esc(e.todo?e.title:e.type)}</b><span>${esc(e.app.company.replace(/（.*?）/,""))}</span></span></span>`).join("")}${day.length>2?`<span class="more">+${day.length-2}</span>`:""}</button>`;
+    cells+=`<button class="cc ${cls}" onclick="S.calSel=S.calSel==='${ds}'?null:'${ds}';render()" aria-label="${ds}，${day.length} 场"><span class="d">${d.getDate()}</span>${day.slice(0,2).map(e=>`<span class="evc ${e.clash?"clash":e.todo?"evtodo":e.type==="笔试"?"test":""}" title="${esc(e.at.slice(11,16)+" "+e.app.company+" "+e.type)}"><span class="txt"><b>${e.at.slice(11,16)} ${esc(e.todo?e.title:e.type)}</b><span>${esc(e.app.company.replace(/（.*?）/,""))}</span></span></span>`).join("")}${day.length>2?`<span class="more">+${day.length-2}</span>`:""}</button>`;
     if(i===34&&new Date(start.getTime()+35*864e5).getMonth()!==m)break;}
   const clashN=ev.filter(e=>e.end>=now&&e.clash).length;
   return `<div class="tile calcard"><div class="cal-head"><b>${y} 年 ${m+1} 月</b>${clashN?`<span class="chip bad">${clashN} 场时间冲突</span>`:""}<span class="spacer"></span><button class="btn sm" onclick="calShift(-1)" aria-label="上个月">←</button><button class="btn sm" onclick="S.calMonth=null;S.calSel=null;render()">本月</button><button class="btn sm" onclick="calShift(1)" aria-label="下个月">→</button></div>
