@@ -132,6 +132,20 @@ button,select,input,textarea{font:inherit;color:inherit}
 .pftabs{display:flex;gap:6px;flex-wrap:wrap}
 .verapps{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .chip.ver{background:var(--sage);color:var(--fg)}
+.psec{display:flex;flex-direction:column;gap:12px;padding-top:18px;border-top:1px solid var(--line)}
+.phead{display:flex;align-items:center;gap:8px}
+.ptitle{margin:0;font-size:19px;font-weight:650;display:flex;align-items:center;gap:10px}
+.ptitle::before{content:"";width:4px;height:18px;border-radius:2px;background:var(--lime)}
+.rk{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px 14px;margin:0;background:var(--sunk);border-radius:var(--r-md);padding:12px 16px;align-items:baseline}
+.rk dt,.rkl{color:var(--muted);font-size:15px}.rk dd{margin:0;min-width:0}
+.rk-plain{background:none;padding:0 16px;align-items:center}
+.rk-plain .rsel{margin:0}.rk-plain .rsel>.sub{display:none}
+.refrv>summary{color:var(--fg)}.refrv[open]{display:flex;flex-direction:column;gap:10px}
+.ibtn{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:999px;border:0;background:var(--sunk);color:var(--fg);cursor:pointer}
+.ibtn:hover{background:var(--ink);color:var(--on-ink)}
+.docbox{border:1px solid var(--line);border-radius:var(--r-md);padding:6px 20px 10px 18px;background:var(--solid)}
+.docbox .md h1{font-size:22px}.docbox .md h2{font-size:18px}.docbox .md h3{font-size:17px}.docbox .md h4{font-size:16px}
+@media (max-width:560px){.rk{grid-template-columns:1fr;gap:2px}.rk dd{margin-bottom:6px}.docbox{padding:4px 12px 8px 8px}}
 .rsec{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:16px}
 .tx summary{cursor:pointer;color:var(--muted);font-size:15px}
 .tx pre{white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--sunk);border-radius:var(--r-sm);padding:12px;font:inherit;font-size:15px}
@@ -589,53 +603,61 @@ function earlierReviews(r){const a=S.apps.find(x=>x.id===r.appId);const own=new 
 const ivBrief=r=>({轮次:r.round,时间:r.date||"未定",面试官:[r.interviewer&&r.interviewer.name,r.interviewer&&r.interviewer.title].filter(Boolean).join("，")||"未知",面试官类型:(r.interviewer&&r.interviewer.type)||"未知",这类面试官通常关心:IV_FOCUS[(r.interviewer||{}).type]||"",已知的本轮关注点:r.focus||""});
 
 window.openPrep=id=>{S.prepApp=id;S.prepEdit=false;S.prepFull=false;CH.quote=null;CH.draft='';const rs=roundsOf(id);if(!rs.some(r=>r.id===S.prepRound))S.prepRound=(rs.find(r=>!reviewsOfRound(r).length)||rs[rs.length-1]||{}).id;drawPrep()};
+const ICON_FULL='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+const ICON_EXIT='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
 function drawPrep(){
   const a=S.apps.find(x=>x.id===S.prepApp);if(!a)return;const rs=roundsOf(a.id);const r=rs.find(x=>x.id===S.prepRound);
-  const tabs=rs.map(x=>`<button class="rtab ${x.id===S.prepRound?"on":""}" onclick="S.prepRound='${x.id}';if(S.prepEdit&&prepDirty()&&!confirm('放弃未保存的修改？'))return;S.prepEdit=false;CH.quote=null;CH.draft='';drawPrep()">${esc(roundLabel(x))}${reviewsOfRound(x).length?' <span class="rdot" title="已复盘">✓</span>':""}</button>`).join("");
+  const tabs=rs.map(x=>`<button class="rtab ${x.id===S.prepRound?"on":""}" onclick="if(S.prepEdit&&prepDirty()&&!confirm('放弃未保存的修改？'))return;S.prepRound='${x.id}';S.prepEdit=false;CH.quote=null;CH.draft='';drawPrep()">${esc(roundLabel(x))}${reviewsOfRound(x).length?' <span class="rdot" title="已复盘">✓</span>':""}</button>`).join("");
   let body="";
-  if(!r)body=emptyBox("还没有面试轮次。每一轮单独准备：填好轮次和面试官，生成有针对性的准备材料；面完导入纪要，复盘会带进下一轮。")+`<div class="row" style="justify-content:center"><button class="btn pri" onclick="drawRoundForm()">＋ 添加第一轮</button></div>`;
-  else{const rv=reviewsOfRound(r);const er=earlierReviews(r);const iv=r.interviewer||{};
-    body=`<div class="rinfo"><div style="min-width:0;flex:1"><b>${esc(r.round)}</b>${r.date?` · <span class="mono">${esc(shortDT(r.date))}</span>`:""}
-      <div class="sub">${iv.type||iv.name||iv.title?`面试官：${esc([iv.name,iv.title].filter(Boolean).join("，")||"")}${iv.type?`（${esc(iv.type)}）`:""}`:"面试官信息未填"}${r.focus?` · 关注点：${esc(r.focus)}`:""}</div>${resumePick(a,r)}</div>
-      <button class="btn sm ghost" onclick="drawRoundForm('${r.id}')">编辑本轮</button></div>
-    <div class="prepbar">
-      <button class="btn ${r.content?"":"pri"}" onclick="genPrep()">${r.content?"重新生成":"生成本轮准备材料"}</button>
-      <button class="btn" onclick="drawImport('${a.id}','${r.id}')">${rv.length?"重新导入本轮纪要":"导入本轮纪要"}</button>
-      ${rv.length?`<button class="btn pri" onclick="nextRound()">准备下一轮</button>`:`<button class="btn" ${r.content&&er.length?"":"disabled"} onclick="refinePrep()" title="${er.length?"":"还没有前几轮的复盘"}">根据前几轮复盘优化</button>`}
-      <span class="spacer"></span>${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}<button class="btn sm ghost" id="fullBtn" onclick="togglePrepFull()">${S.prepFull?"退出全屏":"全屏"}</button>${r.prev&&r.prev.length?`<button class="linkbtn" onclick="undoPrep()">撤销上次更新</button>`:""}
-    </div>
-    ${er.length?`<div class="sub">会参考前面 ${er.length} 轮的复盘：${er.map(v=>esc(v.round)).join("、")}</div>`:""}
-    <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
-    ${S.prepEdit?editorHTML(r):`${r.content?`<div class="doctools"><button class="linkbtn" onclick="foldAll(false)">全部展开</button><button class="linkbtn" onclick="foldAll(true)">全部折叠</button><span class="sub">点标题可以折叠或展开</span></div>`:""}<div id="prepOut" class="md">${r.content?mdHTML(r.content):emptyBox(`还没有${esc(r.round)}的准备材料。会结合投递信息、${iv.type?"面试官类型、":""}${er.length?"前几轮复盘、":""}你的履历来写。也可以点「手动填写」粘贴已有的准备文档。`)}</div>`}
-    <section class="rsec"><div class="evhead"><span class="evtitle">本轮纪要与复盘</span></div>
-      ${rv.length?rv.map(v=>reviewHTML(v,true)+(v.transcript?`<details class="tx"><summary>查看纪要原文（${v.transcript.length} 字）</summary><pre>${esc(v.transcript)}</pre></details>`:"")).join(""):`<div class="sub">面完后点「导入本轮纪要」，自动生成复盘，并带进下一轮的准备。</div>`}
+  if(!r)body=emptyBox("还没有面试轮次。点上面的「＋ 准备下一轮」，填好轮次和面试官，就能生成这一轮的准备材料。");
+  else{const er=earlierReviews(r);const iv=r.interviewer||{};
+    const who=[iv.name,iv.title].filter(Boolean).join("，");
+    body=`<section class="psec">
+      <div class="phead"><h3 class="ptitle">本轮面试信息</h3><span class="spacer"></span><button class="btn sm ghost" onclick="drawRoundForm('${r.id}')">编辑</button></div>
+      <dl class="rk">
+        <dt>轮次</dt><dd>${esc(r.round)}${r.date?` · <span class="mono">${esc(shortDT(r.date))}</span>`:""}</dd>
+        <dt>面试官</dt><dd>${who||iv.type?`${esc(who)}${iv.type?`${who?"（":""}${esc(iv.type)}${who?"）":""}`:""}`:'<span class="sub">未填写</span>'}</dd>
+        ${r.focus?`<dt>关注点</dt><dd>${esc(r.focus)}</dd>`:""}
+      </dl>
+      <div class="rk rk-plain">
+        <span class="rkl">简历版本</span>${resumePick(a,r)}
+        <span class="rkl">参考复盘</span>${er.length?`<details class="tx refrv"><summary>前几轮：${er.map(v=>esc(v.round)).join("、")}（准备材料会参考这些纪要和复盘）</summary>${er.map(v=>reviewHTML(v,true)+(v.transcript?`<details class="tx"><summary>查看${esc(v.round)}纪要原文（${v.transcript.length} 字）</summary><pre>${esc(v.transcript)}</pre></details>`:"")).join("")}</details>`:`<span class="sub">还没有前几轮的复盘。面完后在投递卡片的「复盘」里导入纪要。</span>`}
+      </div>
+    </section>
+    <section class="psec">
+      <div class="phead"><h3 class="ptitle">面试准备材料</h3><span class="spacer"></span>
+        ${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}
+        <button class="ibtn" id="fullBtn" onclick="togglePrepFull()" title="${S.prepFull?"退出全屏":"全屏"}" aria-label="${S.prepFull?"退出全屏":"全屏"}">${S.prepFull?ICON_EXIT:ICON_FULL}</button></div>
+      ${S.prepEdit?"":`<div class="prepbar"><button class="btn ${r.content?"":"pri"}" onclick="genPrep()">${r.content?"重新生成":"生成本轮准备材料"}</button>${er.length&&r.content?`<button class="btn" onclick="refinePrep()">根据前几轮复盘优化</button>`:""}</div>`}
+      <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
+      ${S.prepEdit?editorHTML(r):`<div class="docbox"><div id="prepOut" class="md">${r.content?mdHTML(r.content):emptyBox(`还没有${esc(r.round)}的准备材料。会结合投递信息、${iv.type?"面试官类型、":""}${er.length?"前几轮复盘、":""}你的履历来写。也可以点「手动填写」粘贴已有的准备文档。`)}</div></div>`}
     </section>`+(r.content&&!S.prepEdit?chatDock(r):"")}
   openModal(`<div class="row"><h2 style="flex:1;min-width:0">${esc(a.company)} · 面试准备</h2><button class="iconbtn" onclick="closeModal()" aria-label="关闭">✕</button></div>
-  <div class="sub">${esc(a.role||"")}</div>
+  <div class="sub" style="margin-top:-8px">${esc(a.role||"")}</div>
   ${DEMO?`<div class="sub demo-note">示例模式：AI 结果为模拟生成，不调用 AI，也不会保存。</div>`:!me().resume?`<div class="stalebox"><span>还没填履历，生成的材料会比较泛。</span><button class="linkbtn" onclick="openProfile()">去填写</button></div>`:""}
-  <div class="rtabs">${tabs}<button class="rtab add" onclick="drawRoundForm()">＋ 新一轮</button></div>${body}`);
+  <div class="rtabs">${tabs}<button class="rtab add" onclick="nextRound()">＋ 准备下一轮</button></div>${body}`);
   const m=$(".modal");if(m)m.classList.toggle("full",!!S.prepFull);
   if(S.prepEdit)initRich(r);else applyFolds();
 }
 window.drawRoundForm=(id,preset)=>{const a=S.apps.find(x=>x.id===S.prepApp);const r=id?S.preps.find(p=>p.id===id):null;const rs=roundsOf(a.id);
   const used=new Set(rs.map(x=>x.date));const ev=(a.events||[]).filter(e=>e.at&&!used.has(e.at)).sort((x,y)=>x.at.localeCompare(y.at)).find(e=>e.at>=todayStr())||null;
-  const d=r||preset||{round:ev&&ROUND_NAMES.includes(ev.type)?ev.type:ROUND_NAMES[Math.min(rs.length+1,ROUND_NAMES.length-1)],date:ev?ev.at:"",interviewer:{},focus:""};const iv=d.interviewer||{};
-  openModal(`<h2>${r?"编辑本轮":"添加一轮面试"}</h2><div class="sub">${esc(a.company)}。面试官信息越具体，准备材料越有针对性。</div>
+  const last=rs[rs.length-1];const nxt=last?ROUND_NAMES[Math.min(Math.max(ROUND_NAMES.indexOf(last.round),0)+1,ROUND_NAMES.length-1)]:"一面";
+  const d=r||preset||{round:ev&&ROUND_NAMES.includes(ev.type)?ev.type:nxt,date:ev?ev.at:"",interviewer:{},focus:""};const iv=d.interviewer||{};
+  openModal(`<h2>${r?"编辑本轮面试信息":"准备下一轮"}</h2><div class="sub">${esc(a.company)}。面试官信息越具体，准备材料越有针对性。</div>
   <div class="grid2"><label class="f">轮次<select id="rf_round">${opt(ROUND_NAMES,d.round)}</select></label>
   <label class="f">时间<input type="datetime-local" id="rf_date" value="${esc(d.date||"")}"></label>
   <label class="f">面试官类型<select id="rf_type"><option value="">不确定</option>${IV_TYPES.map(t=>`<option ${t===iv.type?"selected":""}>${t}</option>`).join("")}</select></label>
   <label class="f">面试官姓名（可不填）<input id="rf_name" value="${esc(iv.name||"")}"></label>
   <label class="f full">面试官职位 / 背景（可不填）<input id="rf_title" value="${esc(iv.title||"")}" placeholder="例如：策略产品负责人，创作者方向在他手下"></label>
   <label class="f full">本轮关注点（可不填）<textarea id="rf_focus" placeholder="例如：猎头说这一轮主要看业务判断和分成机制">${esc(d.focus||"")}</textarea></label></div>
-  <footer class="mfoot">${r?`<button class="linkbtn danger" onclick="confirmDel('preps','${r.id}',this)">删除这一轮</button>`:""}<span class="spacer"></span><button class="btn" onclick="drawPrep()">取消</button><button class="btn pri" onclick="saveRound('${r?r.id:""}',${preset&&preset.auto?"true":"false"})">保存${preset&&preset.auto?"并生成准备材料":""}</button></footer>`)};
+  <footer class="mfoot">${r?`<button class="linkbtn danger" onclick="confirmDel('preps','${r.id}',this)">删除这一轮</button>`:""}<span class="spacer"></span><button class="btn" onclick="drawPrep()">取消</button><button class="btn ${r?"pri":""}" onclick="saveRound('${r?r.id:""}',false)">保存</button>${r?"":`<button class="btn pri" onclick="saveRound('',true)">保存并生成材料</button>`}</footer>`)};
 window.saveRound=async(id,auto)=>{const a=structuredClone(S.apps.find(x=>x.id===S.prepApp));const old=id?S.preps.find(p=>p.id===id):null;
   const r={...(old||{id:newId("rd"),appId:a.id,content:"",prev:[]}),round:$("#rf_round").value,date:$("#rf_date").value,focus:$("#rf_focus").value.trim(),
     interviewer:{type:$("#rf_type").value,name:$("#rf_name").value.trim(),title:$("#rf_title").value.trim()}};
   await save("preps",r);S.prepRound=r.id;
   if(r.date&&!(a.events||[]).some(e=>e.at===r.date)){a.events=[...(a.events||[]),{type:EVTYPES.includes(r.round)?r.round:"其他",at:r.date,dur:60}];await save("apps",a)}
   drawPrep();if(auto)setTimeout(genPrep,60)};
-window.nextRound=()=>{const cur=S.preps.find(p=>p.id===S.prepRound);const i=ROUND_NAMES.indexOf(cur&&cur.round);
-  drawRoundForm(null,{round:ROUND_NAMES[Math.min(i+1,ROUND_NAMES.length-1)]||"二面",date:"",interviewer:{},focus:"",auto:true})};
+window.nextRound=()=>{if(S.prepEdit&&prepDirty()&&!confirm("放弃未保存的修改？"))return;S.prepEdit=false;drawRoundForm(null)};
 async function saveRoundContent(id,content,reason){const old=S.preps.find(p=>p.id===id);
   await save("preps",{...old,content,prev:old.content?[{content:old.content,at:old.updatedAt,reason},...(old.prev||[])].slice(0,5):(old.prev||[])})}
 async function runPrep(label,payload,reason){
@@ -701,7 +723,7 @@ function toggleFold(h){const set=FOLD[S.prepRound]||(FOLD[S.prepRound]=new Set()
 document.addEventListener("click",e=>{const h=e.target.closest&&e.target.closest("#prepOut .fh");if(!h)return;const sel=getSelection();if(sel&&!sel.isCollapsed)return;toggleFold(h)});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches("#prepOut .fh")){e.preventDefault();toggleFold(e.target)}});
 window.foldAll=fold=>{const out=$("#prepOut");if(!out)return;const set=new Set();if(fold)out.querySelectorAll(":scope>h2,:scope>h3,:scope>h4,:scope>h5,:scope>h6").forEach(h=>set.add(foldKey(h)));FOLD[S.prepRound]=set;applyFolds()};
-window.togglePrepFull=()=>{S.prepFull=!S.prepFull;const m=$(".modal");if(m)m.classList.toggle("full",S.prepFull);const b=$("#fullBtn");if(b)b.textContent=S.prepFull?"退出全屏":"全屏"};
+window.togglePrepFull=()=>{S.prepFull=!S.prepFull;const m=$(".modal");if(m)m.classList.toggle("full",S.prepFull);const b=$("#fullBtn");if(b){b.innerHTML=S.prepFull?ICON_EXIT:ICON_FULL;b.title=b.ariaLabel=S.prepFull?"退出全屏":"全屏"}};
 
 /* rich-text editor: bold, headings, lists; stored as Markdown */
 let TD=null,RT_INIT="",RT_RANGE=null;
@@ -807,7 +829,7 @@ ${prepContext(a,r0)}`;
     if(n)await save("preps",{...cur,content:out,chat,prev:[{content:cur.content,at:cur.updatedAt,reason:"对话修改："+text.slice(0,40)},...(cur.prev||[])].slice(0,5)});
     else await save("preps",{...cur,chat});
     busy(false);if(S.prepRound===id&&$("#prepOut")){const y=$(".mask").scrollTop;drawPrep();$(".mask").scrollTop=y;const l=$("#chatList");if(l)l.scrollTop=l.scrollHeight}
-    if(n)toast(`已改好 ${n} 处，可点「撤销上次更新」恢复`)}
+    if(n)toast(`已改好 ${n} 处`)}
   catch(e){busy(false);CH.draft=text;CH.quote=q;toast(e.message);if(S.prepRound===id&&$("#prepOut"))drawPrep()}};
 
 
@@ -849,7 +871,7 @@ ${text.slice(0,200000)}`}]},t=>{const s=$("#aiStatus");if(s)s.textContent=`正�
     openModal(`<h2>${esc(round)}复盘已生成</h2><div class="sub">${esc(a.company)} · ${esc(date)} · 纪要原文已保存在这一轮里</div>
       <div class="kv"><div><span class="lbl">问题</span><b>${rv.questions.length}</b></div><div><span class="lbl">没答好</span><b>${weak}</b></div></div>
       ${rv.improve?`<div class="improve"><b>下次改进</b><br>${esc(rv.improve).replace(/\n/g,"<br>")}</div>`:""}
-      <footer class="mfoot"><button class="linkbtn" onclick="drawPrep()">查看这一轮</button><span class="spacer"></span><button class="btn pri" onclick="nextRound()">准备下一轮</button></footer>`);
+      <footer class="mfoot"><button class="linkbtn" onclick="closeModal()">关闭</button><span class="spacer"></span><button class="btn pri" onclick="openPrep(S.prepApp);nextRound()">准备下一轮</button></footer>`);
   }catch(e){busy(false);const s=$("#aiStatus");const m=e instanceof SyntaxError?"整理结果格式不对，请重试一次":e.message;if(s)s.textContent=m;toast(m)}};
 
 let PF=null;
@@ -1045,7 +1067,7 @@ function listHTML(){
     <div class="ahead"><span class="avatar">${avatarOf(a.company)}</span><div style="min-width:0;flex:1"><div class="co">${esc(a.company.replace(/（.*?）/,""))}</div><div class="sub one">${esc(a.role)}</div></div>${stageChip(a)}</div>
     ${progBar(a)}
     ${a.nextStep&&!isClosed(a)||a.stage==="Offer"&&a.nextStep?`<div class="nextline"><span class="nl-ic">${ICON.clock}</span><span class="one">${esc(a.nextStep)}</span>${a.nextAt?`<span class="nl-t">${shortDT(a.nextAt)}</span>`:""}<button class="donebtn" onclick="doneStep('${a.id}')" title="标记完成" aria-label="标记完成：${esc(a.nextStep)}">✓</button></div>`:""}
-    <div class="afoot"><span>${esc(a.city)}</span><span>${esc(a.channel)}</span>${verOf(a.resumeId)?`<span class="chip ver" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}${isStale(a)?`<span class="chip stale">${d} 天无进展</span>`:""}<span class="spacer"></span><button class="btn sm ghost" onclick="openPrep('${a.id}')">${prepOf(a.id)?"准备材料":"准备"}</button>${rc?`<button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘 ${rc}</button>`:`<button class="btn sm ghost" onclick="editReview(null,'${a.id}')">写复盘</button>`}</div></article>`}).join("")}</div>`;
+    <div class="afoot"><span>${esc(a.city)}</span><span>${esc(a.channel)}</span>${verOf(a.resumeId)?`<span class="chip ver" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}${isStale(a)?`<span class="chip stale">${d} 天无进展</span>`:""}<span class="spacer"></span><button class="btn sm ghost" onclick="openPrep('${a.id}')">${prepOf(a.id)?"准备材料":"准备"}</button><button class="btn sm ghost" onclick="showCoReviews('${a.id}')">${rc?"复盘 "+rc:"复盘"}</button></div></article>`}).join("")}</div>`;
 }
 function boardHTML(){
   return `<div class="board">${STAGES.map(st=>{const list=S.apps.filter(a=>a.stage===st);
@@ -1057,7 +1079,7 @@ function cardHTML(a){
   return `<div class="card ${isStale(a)?"stale":""}" draggable="true" tabindex="0" ondragstart="event.dataTransfer.setData('text/plain','${a.id}')" onclick="if(!event.target.closest('button'))editApp('${a.id}')">
     <div class="ahead"><div style="min-width:0;flex:1"><div class="co one">${esc(a.company.replace(/（.*?）/,""))}</div><div class="sub one">${esc(a.role)} · ${esc(a.city)}</div></div>${canNext?`<button class="nextbtn" onclick="moveStage('${a.id}','${STAGES[i+1]}')" title="移到「${STAGES[i+1]}」" aria-label="移到下一阶段：${STAGES[i+1]}">→</button>`:""}</div>
     ${progBar(a)}${a.nextStep?`<div class="next one">${esc(a.nextStep)}</div>`:""}
-    ${isStale(a)?`<div><span class="chip stale">${daysSince(a.progressAt||a.appliedAt)} 天无进展</span></div>`:""}<div class="afoot" style="justify-content:flex-end">${verOf(a.resumeId)?`<span class="chip ver" style="margin-right:auto" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}<button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button>${rc?`<button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘 ${rc}</button>`:""}</div></div>`;
+    ${isStale(a)?`<div><span class="chip stale">${daysSince(a.progressAt||a.appliedAt)} 天无进展</span></div>`:""}<div class="afoot" style="justify-content:flex-end">${verOf(a.resumeId)?`<span class="chip ver" style="margin-right:auto" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}<button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button><button class="btn sm ghost" onclick="showCoReviews('${a.id}')">${rc?"复盘 "+rc:"复盘"}</button></div></div>`;
 }
 window.dropCard=(e,st)=>{e.preventDefault();e.currentTarget.classList.remove("over");moveStage(e.dataTransfer.getData("text/plain"),st)};
 window.moveStage=(id,st)=>{const a=S.apps.find(x=>x.id===id);if(!a||a.stage===st)return;const o=structuredClone(a);o.history=[...(o.history||[]),o.stage];o.stage=st;o.progressAt=todayStr();save("apps",o)};
@@ -1137,7 +1159,7 @@ window.confirmDel=(c,id,btn)=>{if(btn.dataset.sure){remove(c,id);closeModal()}el
 window.showCoReviews=id=>{const a=S.apps.find(x=>x.id===id);const ids=S.apps.filter(x=>x.company===a.company).map(x=>x.id);
   const list=S.reviews.filter(r=>ids.includes(r.appId)).sort((x,y)=>(y.date||"").localeCompare(x.date||""));
   openModal(`<div class="row"><h2>${esc(a.company)} 的复盘</h2><span class="spacer"></span><button class="btn sm" onclick="drawImport('${a.id}')">导入面试纪要</button><button class="btn sm pri" onclick="editReview(null,'${a.id}')">＋ 写复盘</button><button class="btn sm" onclick="closeModal()">关闭</button></div>
-  <div class="rv-list">${list.length?list.map(r=>reviewHTML(r,true)).join(""):emptyBox("这家公司还没有复盘。")}</div>`)};
+  <div class="rv-list">${list.length?list.map(r=>reviewHTML(r,true)+(r.transcript?`<details class="tx"><summary>查看${esc(r.round||"")}纪要原文（${r.transcript.length} 字）</summary><pre>${esc(r.transcript)}</pre></details>`:"")).join(""):emptyBox("这家公司还没有复盘。面完后点「导入面试纪要」，自动整理成复盘，下一轮准备时会参考。")}</div>`)};
 
 /* ---------- reviews ---------- */
 function reviewHTML(r,compact){
