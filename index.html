@@ -149,6 +149,12 @@ button,select,input,textarea{font:inherit;color:inherit}
 .docbox{border:1px solid var(--line);border-radius:var(--r-md);padding:6px 20px 10px 18px;background:var(--solid)}
 .docbox .md h1{font-size:22px}.docbox .md h2{font-size:18px}.docbox .md h3{font-size:17px}.docbox .md h4{font-size:16px}
 @media (max-width:560px){.rk{grid-template-columns:1fr;gap:2px}.rk dd{margin-bottom:6px}.docbox{padding:4px 12px 8px 8px}}
+.stopbtn{position:relative;width:36px;height:36px;flex:none;border-radius:999px;border:0;background:var(--sunk);cursor:pointer;display:grid;place-items:center}
+.stopbtn::before{content:"";position:absolute;inset:0;border-radius:50%;border:2.5px solid transparent;border-top-color:var(--ink);border-right-color:var(--ink);animation:spin .9s linear infinite}
+.stopbtn i{width:11px;height:11px;border-radius:2px;background:var(--ink)}
+.stopbtn:hover{background:var(--ink)}.stopbtn:hover i{background:var(--on-ink)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.stopbtn::before{animation-duration:3s}}
 .rsec{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:16px}
 .tx summary{cursor:pointer;color:var(--muted);font-size:15px}
 .tx pre{white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--sunk);border-radius:var(--r-sm);padding:12px;font:inherit;font-size:15px}
@@ -568,13 +574,13 @@ ${carry}## 这一轮看什么
 ## 六、反问问题
 - 这个岗位入职 3 个月，什么样的结果算做得好？
 - 团队现在最想解决的问题是什么？`}
-async function demoStream(p,onText){const full=demoReply(p);let out="";
-  for(let i=0;i<full.length;i+=24){out=full.slice(0,i+24);onText&&onText(out);await new Promise(r=>setTimeout(r,25))}
+async function demoStream(p,onText,signal){const full=demoReply(p);let out="";
+  for(let i=0;i<full.length;i+=24){if(signal&&signal.aborted)throw new DOMException("stopped","AbortError");out=full.slice(0,i+24);onText&&onText(out);await new Promise(r=>setTimeout(r,25))}
   return full}
-async function aiStream(payload,onText){
-  if(DEMO)return demoStream(payload,onText);
+async function aiStream(payload,onText,signal){
+  if(DEMO)return demoStream(payload,onText,signal);
   const{data:{session}}=await sb.auth.getSession();if(!session)throw new Error("请先登录");
-  let r;try{r=await fetch(SB_URL+"/functions/v1/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:SB_KEY},body:JSON.stringify(payload)})}catch(_){throw new Error("连不上 AI 服务。通常是还没部署名为 ai 的函数，或者函数的 JWT 校验没关，按 README 的「AI 功能」检查一下")}
+  let r;try{r=await fetch(SB_URL+"/functions/v1/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token,apikey:SB_KEY},body:JSON.stringify(payload),signal})}catch(_){if(signal&&signal.aborted)throw new DOMException("stopped","AbortError");throw new Error("连不上 AI 服务。通常是还没部署名为 ai 的函数，或者函数的 JWT 校验没关，按 README 的「AI 功能」检查一下")}
   if(!r.ok){let m="";try{m=(await r.json()).error||""}catch(_){}
     if(/api key|api_key|secret_key|invalid_api_key|expired/i.test(m))throw new Error("AI 服务的 API 密钥失效了（过期或已被删除）。请新建一个密钥，在 Supabase → Edge Functions → Secrets 里更新 OPENAI_API_KEY");
     if(r.status===429||/quota|billing|insufficient/i.test(m))throw new Error("AI 服务的额度用完或请求太频繁，请检查账户余额，稍后再试");
@@ -629,7 +635,7 @@ function drawPrep(){
     </section>
     <section class="psec docsec">
       <div class="phead"><h3 class="ptitle">面试准备材料</h3><span class="spacer"></span>
-        ${S.prepEdit?"":`${er.length&&r.content?`<button class="btn sm ghost aiact" onclick="refinePrep()">根据前几轮复盘优化</button>`:""}<button class="btn sm ${r.content?"ghost":"pri"} aiact" onclick="genPrep()">${r.content?"重新生成":"生成准备材料"}</button>`}${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}
+        ${S.prepEdit?"":PREP_CTRL?`<button class="stopbtn" onclick="stopPrep()" title="停止生成" aria-label="停止生成"><i></i></button>`:`${er.length&&r.content?`<button class="btn sm ghost aiact" onclick="refinePrep()">根据前几轮复盘优化</button>`:""}<button class="btn sm ${r.content?"ghost":"pri"} aiact" onclick="genPrep()">${r.content?"重新生成":"生成准备材料"}</button>`}${S.prepEdit?"":`<button class="btn sm ghost" onclick="editPrep()">${r.content?"编辑":"手动填写"}</button>`}${r.content&&!S.prepEdit?`<button class="btn sm ghost" onclick="copyPrep()">复制</button>`:""}
         <button class="ibtn" id="fullBtn" onclick="togglePrepFull()" title="${S.prepFull?"退出全屏":"全屏"}" aria-label="${S.prepFull?"退出全屏":"全屏"}">${S.prepFull?ICON_EXIT:ICON_FULL}</button></div>
       <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
       ${S.prepEdit?editorHTML(r):`<div class="docbox"><div id="prepOut" class="md">${r.content?mdHTML(r.content):emptyBox(`还没有${esc(r.round)}的准备材料。会结合投递信息、${iv.type?"面试官类型、":""}${er.length?"前几轮复盘、":""}你的履历来写。也可以点「手动填写」粘贴已有的准备文档。`)}</div></div>`}
@@ -640,6 +646,7 @@ function drawPrep(){
   <div class="rtabs">${tabs}<button class="rtab add" onclick="nextRound()">＋ 准备下一轮</button></div>${body}`);
   const m=$(".modal");if(m)m.classList.toggle("full",!!S.prepFull);
   if(S.prepEdit)initRich(r);else applyFolds();
+  if(AI_BUSY)document.querySelectorAll(".aiact").forEach(b=>b.disabled=true);
 }
 window.drawRoundForm=(id,preset)=>{const a=S.apps.find(x=>x.id===S.prepApp);const r=id?S.preps.find(p=>p.id===id):null;const rs=roundsOf(a.id);
   const used=new Set(rs.map(x=>x.date));const ev=(a.events||[]).filter(e=>e.at&&!used.has(e.at)).sort((x,y)=>x.at.localeCompare(y.at)).find(e=>e.at>=todayStr())||null;
@@ -662,12 +669,16 @@ window.saveRound=async(id,auto)=>{const a=structuredClone(S.apps.find(x=>x.id===
 window.nextRound=()=>{if(S.prepEdit&&prepDirty()&&!confirm("放弃未保存的修改？"))return;S.prepEdit=false;drawRoundForm(null)};
 async function saveRoundContent(id,content,reason){const old=S.preps.find(p=>p.id===id);
   await save("preps",{...old,content,prev:old.content?[{content:old.content,at:old.updatedAt,reason},...(old.prev||[])].slice(0,5):(old.prev||[])})}
+let PREP_CTRL=null;
 async function runPrep(label,payload,reason){
-  if(AI_BUSY)return;busy(true,label);const out=$("#prepOut");const id=S.prepRound;
-  try{const t=await aiStream(payload,t=>{out.innerHTML=mdHTML(cleanMd(t))});await saveRoundContent(id,cleanMd(t),reason);toast("已保存准备材料");if(S.prepRound===id&&$("#prepOut"))drawPrep()}
-  catch(e){toast(e.message);busy(false);const s=$("#aiStatus");if(s)s.textContent=e.message;return}
-  busy(false);
+  if(AI_BUSY)return;const id=S.prepRound;PREP_CTRL=new AbortController();busy(true,label);if($("#prepOut"))drawPrep();
+  try{const t=await aiStream(payload,t=>{const out=$("#prepOut");if(out&&S.prepRound===id)out.innerHTML=mdHTML(cleanMd(t))},PREP_CTRL.signal);
+    PREP_CTRL=null;busy(false);await saveRoundContent(id,cleanMd(t),reason);toast("已保存准备材料");if(S.prepRound===id&&$("#prepOut"))drawPrep()}
+  catch(e){const stopped=e&&e.name==="AbortError";PREP_CTRL=null;busy(false);
+    if(stopped){toast("已停止，保留原来的材料");if($("#prepOut"))drawPrep();return}
+    toast(e.message);if($("#prepOut"))drawPrep();const s=$("#aiStatus");if(s)s.textContent=e.message}
 }
+window.stopPrep=()=>{if(PREP_CTRL)PREP_CTRL.abort()};
 function prepContext(a,r){const er=earlierReviews(r);const lastPrep=roundsOf(a.id).filter(x=>x.id!==r.id&&x.content&&(x.date||"")<=(r.date||"9")).pop();
   return `【岗位信息】
 ${JSON.stringify(appBrief(a),null,1)}
