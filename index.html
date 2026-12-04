@@ -155,6 +155,9 @@ button,select,input,textarea{font:inherit;color:inherit}
 .stopbtn:hover{background:var(--ink)}.stopbtn:hover i{background:var(--on-ink)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.stopbtn::before{animation-duration:3s}}
+.pfedit-rich{outline:none;border:1px solid transparent;min-height:240px;cursor:text}
+.pfedit-rich:focus{border-color:var(--lime);background:var(--solid)}
+.pfedit-rich:empty::before{content:attr(data-ph);color:var(--muted);display:block;padding:12px 0}
 .rsec{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:16px}
 .tx summary{cursor:pointer;color:var(--muted);font-size:15px}
 .tx pre{white-space:pre-wrap;max-height:300px;overflow:auto;background:var(--sunk);border-radius:var(--r-sm);padding:12px;font:inherit;font-size:15px}
@@ -754,6 +757,8 @@ function editorHTML(r){const md=S.prepDraft!=null?S.prepDraft:(r.content||"");
     ${b("bold","<b>B</b>","加粗（⌘B / Ctrl+B）")}${b("insertUnorderedList","• 列表","无序列表")}${b("insertOrderedList","1. 列表","有序列表")}
     <span class="spacer"></span><button class="tbtn" onclick="toggleSrc()" title="切换到 Markdown 源码">Markdown 源码</button></div>
   <div id="prepRich" class="md rich" contenteditable="true" spellcheck="false">${md.trim()?mdHTML(md):"<p><br></p>"}</div>${foot}`}
+function richPaste(el){el.addEventListener("paste",e=>{const cd=e.clipboardData;if(!cd)return;const html=cd.getData("text/html"),txt=cd.getData("text/plain");
+  if(!html&&txt&&/(^|\n)(#{1,6} |[-*+] |\d+\. |\|.*\|)|\*\*[^*]+\*\*/.test(txt)){e.preventDefault();document.execCommand("insertHTML",false,DOMPurify.sanitize(marked.parse(txt)))}})}
 function initRich(r){const el=$("#prepRich");if(!el){const t=$("#prepEd");if(t&&!S.prepFocused){t.focus();t.setSelectionRange(0,0);S.prepFocused=true}return}
   RT_INIT=el.innerHTML;
   el.addEventListener("paste",e=>{const cd=e.clipboardData;if(!cd)return;const html=cd.getData("text/html"),txt=cd.getData("text/plain");
@@ -914,8 +919,6 @@ function drawProfile(){const d=pfCur();const isMain=d.id==="main";
     <label class="f">对应投递岗位<input id="pf_vrole" value="${esc(d.role||"")}" placeholder="例如：AI 产品经理（TapNow、Kimi）"></label></div>
     <div class="verapps"><span class="sub">用这份简历投递的：</span>${used.length?used.map(a=>`<span class="chip">${esc(a.company.replace(/（.*?）/,""))} · ${esc(a.role||"")}</span>`).join(""):`<span class="sub">还没有。在投递记录里选「投递的简历」就会显示在这里。</span>`}</div>`}
   <section class="evsec" style="border-top:0;padding-top:0">
-    <div class="evhead"><span class="evtitle">${isMain?"完整履历":"简历内容"}</span>
-      <div class="seg" id="pfSeg"><button class="${PF.mode==="preview"?"on":""}" onclick="pfMode('preview')">预览</button><button class="${PF.mode==="edit"?"on":""}" onclick="pfMode('edit')">编辑</button></div></div>
     <div class="pfsrc">
       <label class="btn sm aiact" for="pf_pdf">上传 PDF</label><input type="file" id="pf_pdf" accept="application/pdf,.pdf" hidden onchange="pfPdf(this)">
       <button class="btn sm aiact" onclick="pfLinkToggle()">从链接读取</button>
@@ -923,16 +926,15 @@ function drawProfile(){const d=pfCur();const isMain=d.id==="main";
     </div>
     <div class="pflink" id="pfLink" hidden><input id="pf_url" type="url" placeholder="粘贴简历或个人主页链接，例如作品集、个人网站、公开的 PDF"><button class="btn sm pri aiact" onclick="pfUrl()">读取</button></div>
     <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
-    ${PF.mode==="edit"?`<textarea id="pf_resume" class="pfedit" placeholder="可以直接粘贴文字，再点「整理粘贴的文字」；也可以上传 PDF 或从链接读取">${esc(d.content||"")}</textarea>`
-      :`<div id="pfPrev" class="md pfprev">${d.content?mdHTML(d.content):emptyBox(isMain?"还没有履历。上传 PDF、从链接读取，或者切到「编辑」粘贴文字。":"这个版本还没有内容。上传这一版的 PDF，或者切到「编辑」粘贴。")}</div>`}
+    <div id="pfPrev" class="md pfprev pfedit-rich" contenteditable="${AI_BUSY?"false":"true"}" spellcheck="false" data-ph="${isMain?"还没有履历。上传 PDF、从链接读取，或者直接把简历文字粘贴到这里，再点「整理粘贴的文字」。":"这个版本还没有内容。上传这一版的 PDF，或者直接粘贴到这里。"}">${d.content?mdHTML(d.content):""}</div>
   </section>
   ${isMain?`<label class="f">求职方向和背景（目标岗位、城市、看机会的原因等）<textarea id="pf_bg" style="min-height:100px">${esc(PF.background)}</textarea></label>`:""}
-  <footer class="mfoot">${isMain?`<span class="sub">AI 整理后可以先预览，再切到「编辑」修改</span>`:`<button class="linkbtn danger" onclick="pfDelVer()">删除这个版本</button>`}<span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri aiact" onclick="saveProfile()">保存</button></footer>`)}
-const pfSync=()=>{const d=pfCur();const r=$("#pf_resume");if(r&&r.tagName==="TEXTAREA")d.content=r.value;const g=$("#pf_bg");if(g&&g.tagName==="TEXTAREA")PF.background=g.value;
+  <footer class="mfoot">${isMain?`<span class="sub">点内容区就能直接修改</span>`:`<button class="linkbtn danger" onclick="pfDelVer()">删除这个版本</button>`}<span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri aiact" onclick="saveProfile()">保存</button></footer>`);
+  const el=$("#pfPrev");if(el){PF.init=el.innerHTML;richPaste(el)}}
+const pfSync=()=>{const d=pfCur();const r=$("#pfPrev");if(r&&r.isContentEditable&&r.innerHTML!==PF.init){d.content=r.textContent.trim()?htmlToMd(r.innerHTML):"";PF.init=r.innerHTML}const g=$("#pf_bg");if(g&&g.tagName==="TEXTAREA")PF.background=g.value;
   const n=$("#pf_vname");if(n)d.name=n.value.trim();const ro=$("#pf_vrole");if(ro)d.role=ro.value.trim()};
-window.pfMode=m=>{pfSync();PF.mode=m;drawProfile()};
 window.pfLinkToggle=()=>{const el=$("#pfLink");el.hidden=!el.hidden;if(!el.hidden)$("#pf_url").focus()};
-async function pfRun(label,payload){if(AI_BUSY)return;pfSync();const d=pfCur();PF.mode="preview";drawProfile();busy(true,label);
+async function pfRun(label,payload){if(AI_BUSY)return;pfSync();const d=pfCur();busy(true,label);drawProfile();
   const sys=d.id==="main"?RESUME_SYS:RESUME_SYS+" 这是针对某个岗位调整过的简历版本：保留原文的措辞、顺序和取舍，只整理格式，不要补充材料里没有的经历。";
   try{const t=await aiStream({max_tokens:6000,system:sys,...payload},t=>{const el=$("#pfPrev");if(el&&pfCur()===d)el.innerHTML=mdHTML(t)});
     d.content=t.trim();busy(false);if(pfCur()===d)drawProfile();toast("已整理好，确认无误后点「保存」")}
@@ -944,7 +946,7 @@ window.pfPdf=inp=>{const f=inp.files&&inp.files[0];if(!f)return;
   r.onerror=()=>toast("读取文件失败");r.readAsDataURL(f)};
 window.pfUrl=()=>{const u=$("#pf_url").value.trim();if(!/^https?:\/\//.test(u)){toast("请粘贴以 http 或 https 开头的链接");return}
   pfRun("正在读取链接并整理…",{fetch_url:u,messages:[{role:"user",content:"上面是我的简历或个人主页，请按要求整理。"}]})};
-window.pfTidy=()=>{pfSync();if((pfCur().content||"").trim().length<50){PF.mode="edit";drawProfile();toast("先在「编辑」里粘贴简历文字");return}
+window.pfTidy=()=>{pfSync();if((pfCur().content||"").trim().length<50){toast("先把简历文字粘贴到下面的框里");const el=$("#pfPrev");if(el)el.focus();return}
   pfRun("正在整理…",{messages:[{role:"user",content:"这是我的简历文字，请按要求整理。\n\n"+pfCur().content}]})};
 window.saveProfile=async()=>{pfSync();const main=PF.docs[0];let n=0;
   const vs=PF.docs.slice(1).map(d=>({id:d.id,name:d.name||("简历版本 "+(++n)),role:d.role||"",content:(d.content||"").trim(),updatedAt:d.isNew||d.content!==(verOf(d.id)||{}).content?new Date().toISOString():d.updatedAt}));
