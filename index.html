@@ -993,6 +993,8 @@ function donut(parts,size,center,sub){ // parts:[{v,c}]
 const avatarOf=s=>esc((s||"?").trim().charAt(0));
 const emptyBox=t=>`<div class="empty">${ICON.folder}<div>${t}</div></div>`;
 
+// the furthest stage an application reached before it was marked 未通过
+function failStage(a){if(a.stage!=="未通过")return null;const h=(a.history||[]).filter(x=>x!=="未通过"&&STAGES.includes(x));return h.length?h.reduce((m,x)=>STAGES.indexOf(x)>STAGES.indexOf(m)?x:m):"待投递"}
 function funnelSVG(steps,n){
   const W=1000,H=240,cy=130,N=steps.length,x0=80,x1=W-80,R=58,rmin=24;
   const xs=steps.map((_,i)=>x0+i*(x1-x0)/(N-1));
@@ -1006,8 +1008,8 @@ function funnelSVG(steps,n){
     const pct=n?(v/n*100):0;
     rings+=`<text x="${xs[i]}" y="${cy+4}" text-anchor="middle" font-size="${r>40?17:13}" font-family="Outfit,sans-serif" font-weight="500" fill="var(--fg)">${pct>=99.95?"100":pct.toFixed(pct<10&&pct>0?1:0)}%</text>`;
     rings+=`<text x="${xs[i]}" y="${cy-R-44}" text-anchor="middle" font-size="17" fill="var(--muted)">${st}</text><text x="${xs[i]}" y="${cy-R-14}" text-anchor="middle" font-size="26" font-family="Outfit,sans-serif" font-weight="500" fill="var(--fg)">${v}</text></g>`;
-    if(i){const prev=steps[i-1][1],drop=prev-v,sc=prev?Math.round(v/prev*100):0;
-      txt+=`<g class="fdrop" role="button" tabindex="0" aria-label="查看停在${steps[i-1][0]}、没进入${st}的投递" onclick="filterApps('drop','${st}')" onkeydown="if(event.key==='Enter')filterApps('drop','${st}')"><rect x="${xs[i]-36}" y="${cy+R+10}" width="72" height="30" rx="12" class="fhit"/><text x="${xs[i]}" y="${cy+R+30}" text-anchor="middle" font-size="17" font-family="Outfit,sans-serif" font-weight="600" fill="var(--bad)">▼${drop}</text></g>`;}
+    const fails=S.apps.filter(a=>failStage(a)===st).length;
+    if(i&&i<N-1)txt+=`<g class="fdrop" role="button" tabindex="0" aria-label="查看在${st}未通过的投递" onclick="filterApps('fail','${st}')" onkeydown="if(event.key==='Enter')filterApps('fail','${st}')"><rect x="${xs[i]-36}" y="${cy+R+10}" width="72" height="30" rx="12" class="fhit"/><text x="${xs[i]}" y="${cy+R+30}" text-anchor="middle" font-size="17" font-family="Outfit,sans-serif" font-weight="600" fill="var(--bad)">▼${fails}</text></g>`;
   });
   return `<svg viewBox="0 0 ${W} ${H}" class="fsvg" aria-label="招聘阶段漏斗，点击某个阶段查看对应投递">${band}${rings}${txt}</svg>`;
 }
@@ -1023,7 +1025,7 @@ function statsHTML(){
       <div class="tile sage click" role="button" tabindex="0" onclick="filterApps('interview')"><div class="row"><span class="icon">${ICON.chat}</span><span class="lbl">进入面试</span></div><div class="big">${inter}<small>${pct(inter,n)}</small></div></div>
       <div class="tile lime click" role="button" tabindex="0" onclick="filterApps('offer')"><div class="row"><span class="icon">${ICON.star}</span><span class="lbl">Offer</span></div><div class="big">${offer}<small>${pct(offer,n)}</small></div></div>
     </section>
-    <section class="tile ftile"><div class="row"><span class="lbl">阶段转化</span><span class="spacer"></span><span class="fhint">圈内为累计转化率 · <b style="color:var(--bad)">▼</b> 流失人数</span></div><div class="fscroll">${funnelSVG(steps,n)}</div></section>
+    <section class="tile ftile"><div class="row"><span class="lbl">阶段转化</span><span class="spacer"></span><span class="fhint">圈内为累计转化率 · <b style="color:var(--bad)">▼</b> 在该环节未通过</span></div><div class="fscroll">${funnelSVG(steps,n)}</div></section>
     <section class="ov"><div class="ovl">${todoCard()}</div><div class="ovr">${calCard()}</div></section>`;
 }
 function todoCard(){
@@ -1060,6 +1062,7 @@ const FILTERS={
   reach:st=>[`到达「${st}」`,a=>reached(a,st)],
   stage:st=>[`当前在「${st}」`,a=>a.stage===st],
   company:c=>[`${c}`,a=>a.company===c],
+  fail:st=>[`在「${st}」未通过`,a=>failStage(a)===st],
   drop:st=>{const i=STAGES.indexOf(st),prev=STAGES[i-1];return[`停在「${prev}」、没进入「${st}」`,a=>reached(a,prev)&&!reached(a,st)]}};
 window.filterApps=(type,arg)=>{S.filter=type==="all"?null:{type,arg};S.view="list";S.tab="apps";render();
   requestAnimationFrame(()=>{const el=document.getElementById("appsList");if(el)el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})})};
