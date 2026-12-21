@@ -3,7 +3,8 @@
 投递追踪、面试复盘、Offer 对比，一页搞定。
 
 - **投递追踪**：卡片 / 看板两种视图，拖动卡片推进阶段；超过 7 天没进展自动提醒
-- **圆环漏斗**：投递 → Offer 七个阶段的人数、流失和转化率，点击任意阶段跳到对应投递
+- **圆环漏斗**：投递 → Offer 五个阶段的人数、流失和转化率，点击任意阶段跳到对应投递
+- **面试轮次**：自定义类型、状态和先后顺序，支持同名轮次。各轮淘汰率仅统计已有通过或未通过结果的面试。
 - **日历**：笔试、面试标在日期上，时间冲突标红
 - **面试复盘**：按轮次记录问题、回答要点、没答好的地方，按公司和题型筛选
 - **Offer 对比**：自动算年包和公积金 / CPF，按成长空间、工作强度、匹配度打分
@@ -55,6 +56,17 @@ Supabase 免费项目连续 7 天无访问会自动暂停。`.github/workflows/k
 | `index.html` | 整个网页，单文件，无需构建 |
 | `supabase/setup.sql` | 建表，并开启「每个账号只能读写自己的数据」的权限规则 |
 | `.github/workflows/keepalive.yml` | 每 3 天访问一次数据库，防止免费项目被暂停 |
+
+## Google 主日历同步（可选）
+
+日历卡片下方的「Google 日历」可连接个人主日历。按首次授权时的设备时区解释工作台时间，初次连接、登录加载、投递保存和删除后同步未结束的笔试与面试安排。单独的下一步待办、投递备注和简历不会同步。解除绑定会移除访问凭据，保留 Google 上已有的安排。关闭网页期间不会定时同步，下一次加载会重试。
+
+1. 在 Supabase SQL Editor 执行 [calendar.sql](supabase/calendar.sql)。连接表仅供服务端使用。
+2. 在 Google Cloud 启用 Calendar API，配置 OAuth 同意屏幕和 Web 应用客户端。申请 `https://www.googleapis.com/auth/calendar.events.owned`，回调地址为 `https://creole12138.github.io/job-workspace/calendar-callback.html`。自部署时换成自己的地址。测试模式要添加测试账号，刷新令牌通常 7 天到期。
+3. 在 Supabase Edge Functions Secrets 配置 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`CALENDAR_TOKEN_KEY`（用 `openssl rand -base64 32` 独立生成并保密）和 `CALENDAR_HOME`（线上工作台的 HTTPS 地址，以 / 结尾）。更换加密密钥前先解除绑定。
+4. 部署 [calendar](supabase/functions/calendar) 目录的两个源文件，命令为 `supabase functions deploy calendar --no-verify-jwt`。函数内部会通过 Supabase Auth 校验登录凭据。发布 index.html 和 calendar-callback.html 后，从线上工作台连接 Google 账号。
+
+用 `node --test tests/calendar.test.mjs` 离线检查同步逻辑。Google 授权允许管理账号拥有的日历中的日程。函数只向 primary 写入私人日程，按账号和应用标记查询，仅修改匹配的事件。已添加参与者或重复规则的事件需要先人工处理。
 
 ## AI 功能（可选）
 

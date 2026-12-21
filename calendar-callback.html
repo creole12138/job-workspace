@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Google 日历授权 · 求职工作台</title>
+<p>正在返回求职工作台…</p>
+<script>
+const query = new URLSearchParams(location.search);
+history.replaceState(null, "", location.pathname);
+const state = sessionStorage.getItem("jd.calendar.state");
+sessionStorage.removeItem("jd.calendar.state");
+const result = state && query.get("state") === state
+  ? {state, code: query.get("code"), error: query.get("error")}
+  : {error:"state"};
+sessionStorage.setItem("jd.calendar.result", JSON.stringify(result));
+location.replace("./#apps");
+</script>
+</html>

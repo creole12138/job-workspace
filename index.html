@@ -65,7 +65,12 @@ button,select,input,textarea{font:inherit;color:inherit}
 .linkbtn{border:0;background:none;padding:6px 4px;font:inherit;color:var(--fg);cursor:pointer;font-weight:500}
 .linkbtn:hover{text-decoration:underline;text-underline-offset:4px}
 .linkbtn.danger{color:var(--bad);font-weight:400}
-.evrow{display:grid;grid-template-columns:120px minmax(0,1fr) 120px 40px;gap:10px;align-items:end;background:var(--sunk);border-radius:var(--r-md);padding:12px}
+.round-stats{border-top:1px solid var(--line);padding-top:12px}
+.round-stats summary{cursor:pointer;font-weight:600}
+.round-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;gap:10px;font-size:14px;margin:16px 0}
+.round-progress{overflow-wrap:anywhere}
+.ev-tools,.ev-a{grid-column:1/-1}
+.evrow{display:grid;grid-template-columns:minmax(0,1fr) 122px 106px;gap:10px;align-items:end;background:var(--sunk);border-radius:var(--r-md);padding:12px}
 .evrow label.f input,.evrow label.f select{background:var(--solid);height:44px}
 .ev-x{margin-bottom:2px}
 .modal{background:var(--solid)!important}
@@ -74,7 +79,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .suffix em{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--muted);pointer-events:none}
 .iconbtn{width:40px;height:40px;border-radius:999px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px}
 .iconbtn:hover{background:var(--bad-soft);color:var(--bad)}
-@media (max-width:560px){.evrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}.ev-a{grid-column:1/-1;grid-row:1}}
+@media (max-width:560px){.evrow{grid-template-columns:repeat(2,minmax(0,1fr))}.ev-t{grid-column:1/-1}.evhead{flex-wrap:wrap;gap:8px}}
 .mfoot{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:16px;position:sticky;bottom:-22px;background:var(--solid);margin:0 -22px -22px;padding:16px 22px 22px;border-radius:0 0 var(--r-lg) var(--r-lg)}
 .prepbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .modal:has(#prepOut){width:min(860px,100%)}
@@ -274,6 +279,10 @@ button,select,input,textarea{font:inherit;color:inherit}
 .more{font-size:14px;color:var(--muted);padding-left:4px}
 @media (max-width:560px){.cc{min-height:48px;padding:3px;align-items:center}.evc{width:100%;height:5px;padding:0}.evc .txt{display:none}.cal{gap:2px}}
 .calleg{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;color:var(--muted)}
+.calendar-sync{border-top:1px solid var(--line);padding-top:12px}
+.calendar-settings input[type=checkbox]{width:18px;height:18px;margin:0}
+.calendar-settings .mfoot{flex-wrap:wrap;justify-content:flex-end}
+.ev-note{grid-column:1/-1}
 .calleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .evc{overflow:hidden}
 .evc.evtodo{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--ink)}
@@ -363,10 +372,9 @@ textarea{min-height:64px;resize:vertical}
 <script src="https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js"></script>
 <script>
-const STAGES=["待投递","简历评估","笔试","一面","二面","HR 面","Offer","未通过"];
-const INTERVIEW_STAGES=["一面","二面","HR 面"];
+const STAGES=["待投递","简历评估","笔试","面试中","Offer","未通过"];
+const INTERVIEW_STAGES=["面试中"];
 const CHANNELS=["官网","内推","猎头","HR 直推","招聘平台","其他"];
-const EVTYPES=["笔试","一面","二面","HR 面","其他"];
 const QTYPES=["专业题","行为题","案例题","背景题","其他"];
 const STALE_DAYS=7;
 const S={tab:location.hash==="#reviews"?"reviews":location.hash==="#offers"?"offers":"apps",view:"list",calMonth:null,apps:[],reviews:[],offers:[],preps:[],profile:[],rvCo:"",rvType:"",editable:true};
@@ -387,17 +395,20 @@ const COLS=["apps","reviews","offers","preps","profile"];let USER=null,DEMO=fals
 const setSync=t=>{$("#sync").textContent=t};
 function setHeader(){$("#logoutBtn").hidden=!(USER||DEMO);$("#meBtn").hidden=!(USER||DEMO);$("#logoutBtn").textContent=DEMO?"退出示例":"退出登录"}
 async function save(c,obj){
+  if(c==="apps"){obj.roundsVersion=1;linkRounds(obj)}
   obj.updatedAt=new Date().toISOString();
   const i=S[c].findIndex(x=>x.id===obj.id);i>=0?S[c][i]=obj:S[c].push(obj);render();
   if(DEMO){toast("示例模式：改动不会保存");return}
   const{error}=await sb.from("items").upsert({id:obj.id,kind:c,data:obj,user_id:USER.id},{onConflict:"user_id,id"});
   toast(error?"保存失败："+error.message:"已保存");
+  if(!error&&c==="apps")queueCalendar();
 }
 async function remove(c,id){
   S[c]=S[c].filter(x=>x.id!==id);render();
   if(DEMO){toast("示例模式：改动不会保存");return}
   const{error}=await sb.from("items").delete().eq("user_id",USER.id).eq("id",id);
   toast(error?"删除失败："+error.message:"已删除");
+  if(!error&&c==="apps")queueCalendar();
 }
 const newId=p=>p+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 async function loadAll(){
@@ -407,8 +418,10 @@ async function loadAll(){
   const ren=v=>v==="已投递"?"待投递":v;
   COLS.forEach(c=>S[c]=data.filter(r=>r.kind===c).map(r=>({...r.data,id:r.id})));
   S.apps=S.apps.map(a=>({...a,stage:ren(a.stage),history:(a.history||[]).map(ren)}));
+  S.apps.forEach(a=>(a.events||[]).forEach((e,i)=>e.uid??="legacy-"+i));
   S.preps=S.preps.map(p=>p.round?p:{...p,round:"一面",interviewer:p.interviewer||{},focus:p.focus||""});
-  setSync("已同步 · "+(USER.email||""));render();
+  normalizeRounds();setSync("已同步 · "+(USER.email||""));render();
+  if(USER&&calendar.owner!==USER.id)void initCalendar(USER.id);
 }
 /* demo data: fictional, dates relative to today */
 function dshift(n,t){const d=new Date();d.setDate(d.getDate()+n);const s=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return t?s+"T"+t:s}
@@ -431,7 +444,7 @@ function demoData(){return{
   offers:[
     {id:"o1",company:"海湾出行（虚构）",role:"Senior PM, AI Platform",city:"新加坡",currency:"SGD",monthly:"10500",months:"13",fundPct:"17",extraCash:"8000",intensity:4,growth:4,fit:4,perks:"18 天年假，医疗保险，股票"},
     {id:"o2",company:"示例互联网（虚构）",role:"AI 产品专家",city:"上海",currency:"CNY",monthly:"55000",months:"16",fundPct:"12",extraCash:"0",intensity:5,growth:3,fit:3,perks:"餐补，弹性工作"}]}}
-window.enterDemo=()=>{DEMO=true;USER=null;Object.assign(S,demoData());setHeader();setSync("示例模式 · 虚构数据，改动不保存");render()};
+window.enterDemo=()=>{DEMO=true;USER=null;Object.assign(S,demoData());normalizeRounds();setHeader();setSync("示例模式 · 虚构数据，改动不保存");render()};
 function showLogin(msg){
   $("#main").innerHTML=`<section class="rv login">
   <h2 style="margin:0;font-size:21px">登录求职工作台</h2>
@@ -454,7 +467,7 @@ let RESETTING=false;
 sb.auth.onAuthStateChange((ev,session)=>{
   const u=session?.user||null;
   if(u&&(!USER||USER.id!==u.id)){USER=u;DEMO=false;setHeader();if(!RESETTING){render();loadAll()}}
-  else if(!u&&!DEMO){USER=null;COLS.forEach(c=>S[c]=[]);setHeader();showLogin()}
+  else if(!u&&!DEMO){USER=null;calendar={};COLS.forEach(c=>S[c]=[]);setHeader();showLogin()}
 });
 window.addEventListener("focus",()=>{if(USER&&!RESETTING&&!document.querySelector(".mask"))loadAll()});
 
@@ -602,19 +615,108 @@ let AI_BUSY=false;
 let AI_LABEL="";function busy(on,label){AI_BUSY=on;AI_LABEL=on?label:"";document.querySelectorAll(".prepbar button,.aiact").forEach(b=>b.disabled=on);const s=$("#aiStatus");if(s)s.textContent=on?label:"";}
 
 /* ---------- interview rounds: one prep doc + transcript + review per round ---------- */
-const ROUND_NAMES=["笔试","一面","二面","三面","HR 面","CEO 面","终面","其他"];
+const OLD_ROUNDS=["一面","二面","HR 面"];
+const ROUND_NAMES=["业务面","Hiring Manager","技术面","交叉面","加面","HR 面","CEO 面","终面","一面","二面","三面","笔试","其他"];
+const RESULTS=["待安排","待面试","待反馈","已通过","未通过","已取消"];
+const roundInput=(id,v)=>`<input id="${id}" list="interviewNames" maxlength="60" value="${esc(v)}" placeholder="选择或输入面试类型">`;
+const roundChoices=()=>`<datalist id="interviewNames">${ROUND_NAMES.map(x=>`<option value="${esc(x)}"></option>`).join("")}</datalist>`;
+const interviews=a=>(a.events||[]).filter(e=>e.type!=="笔试");
+const finished=e=>["已通过","未通过","已取消"].includes(e.result);
+const statusOf=e=>e.result||(!e.at?"待安排":new Date(e.at).getTime()+(e.dur||60)*60000<Date.now()?"待反馈":"待面试");
+const eventName=(a,e)=>e.type==="笔试"?e.type:`第 ${interviews(a).indexOf(e)+1} 轮 · ${e.type}`;
+function currentRound(a){
+  const list=interviews(a).filter(e=>e.result!=="已取消");
+  return list.find(e=>e.result==="未通过")||list.find(e=>!finished(e))||list.at(-1);
+}
+function normalizeRounds(){
+  const stage=s=>OLD_ROUNDS.includes(s)?"面试中":s;
+  for(const a of S.apps){
+    a.events??=[];
+    a.events.forEach((e,i)=>e.uid??="legacy-"+i);
+    const legacy=!a.roundsVersion;
+    const previous=[...(a.history||[]),a.stage];
+    const known=previous.filter(x=>OLD_ROUNDS.includes(x));
+    if(legacy){
+      for(const type of new Set(known)){
+        if(a.events.some(e=>e.type===type))continue;
+        const rank=OLD_ROUNDS.indexOf(type);
+        const pos=a.events.findIndex(e=>OLD_ROUNDS.indexOf(e.type)>rank);
+        a.events.splice(pos<0?a.events.length:pos,0,{uid:"history-"+rank,type,at:"",dur:60});
+      }
+      for(const e of a.events){
+        if(!known.includes(e.type)||e.result)continue;
+        if(known.indexOf(e.type)<known.length-1||a.stage==="Offer")e.result="已通过";
+        else if(a.stage==="未通过")e.result="未通过";
+      }
+      a.stage=stage(a.stage);a.history=[...new Set((a.history||[]).map(stage))];
+    }
+    const ps=S.preps.filter(p=>p.appId===a.id);
+    const used=new Set(a.events.map(e=>e.prepId));
+    for(const p of ps){
+      if(used.has(p.id)||a.archivedPreps?.includes(p.id))continue;
+      let e=a.events.find(e=>!e.prepId&&p.date&&e.at===p.date&&e.type===p.round)
+        ||a.events.find(e=>!e.prepId&&p.date&&e.at===p.date&&e.type==="其他")
+        ||a.events.find(e=>!e.prepId&&e.type===p.round&&(!e.at||!p.date||e.at.slice(0,10)===p.date));
+      if(!e&&legacy){
+        e={uid:"prep-"+p.id,type:p.round||"面试",at:"",dur:60};
+        a.events.push(e);
+      }
+      if(e){
+        e.prepId=p.id;
+        if(e.type==="其他"&&p.round)e.type=p.round;
+        if(!e.at&&p.date?.includes("T"))e.at=p.date;
+      }
+    }
+    a.roundsVersion=1;
+    linkRounds(a);
+  }
+}
+function linkRounds(a){
+  identifyEvents(a);
+  for(const e of a.events||[]){
+    e.prepId??="rd_"+a.id+"_"+e.uid;
+    let p=S.preps.find(p=>p.appId===a.id&&p.id===e.prepId);
+    if(!p){p={id:e.prepId,appId:a.id,interviewer:{},content:"",prev:[]};S.preps.push(p)}
+    p.round=e.type;p.date=e.at||e.day||(!p.date?.includes("T")?p.date:"")||"";
+    p.order=a.events.indexOf(e);p.label=eventName(a,e);
+    for(const r of S.reviews.filter(v=>v.appId===a.id)){
+      if(!r.prepId&&r.round===e.type){
+        const options=a.events.filter(x=>x.type===r.round);
+        const matches=options.filter(x=>r.date&&x.at?.slice(0,10)===r.date);
+        if((matches.length===1?matches[0]:options.length===1?options[0]:null)===e)r.prepId=p.id;
+      }
+      if(r.prepId===p.id)r.round=p.round;
+    }
+  }
+}
+function roundProgress(a){
+  const e=currentRound(a);if(!e)return "";
+  const passed=interviews(a).filter(x=>x.result==="已通过").length;
+  return `<div class="sub round-progress"><b>${esc(eventName(a,e))}</b> · ${esc(statusOf(e))}${e.at?" · "+esc(shortDT(e.at)):""} · 已通过 ${passed} 轮</div>`;
+}
+function roundStats(apps){
+  const rows=[];
+  for(const a of apps)interviews(a).forEach((e,i)=>{
+    const row=rows[i]??={pass:0,fail:0};
+    if(e.result==="已通过")row.pass++;
+    if(e.result==="未通过")row.fail++;
+  });
+  if(!rows.length)return "";
+  return `<details class="round-stats"><summary>各轮淘汰率</summary><div class="round-grid"><b>轮次</b><b>已通过</b><b>未通过</b><b>淘汰率</b>
+    ${rows.map(({pass,fail},i)=>`<span>第 ${i+1} 轮</span><span>${pass}</span><span>${fail}</span><b>${pass+fail?Math.round(100*fail/(pass+fail))+"%":"暂无结果"}</b>`).join("")}</div></details>`;
+}
 const IV_TYPES=["HR","业务面（直属上级）","交叉面（同级或协作方）","部门负责人","创始人 / CEO","其他"];
 const IV_FOCUS={"HR":"求职动机、稳定性、到岗时间、薪资期望、文化匹配","业务面（直属上级）":"项目深挖、具体做法和数据、业务判断、能否独立负责","交叉面（同级或协作方）":"协作方式、沟通、和不同职能怎么配合、冲突处理","部门负责人":"业务理解深度、方向判断、对团队的价值、成长潜力","创始人 / CEO":"行业视野、对公司方向的理解、长期规划、价值观和驱动力"};
-const roundsOf=appId=>S.preps.filter(p=>p.appId===appId).sort((x,y)=>(x.date||"9").localeCompare(y.date||"9")||(x.order||0)-(y.order||0));
+const roundsOf=appId=>{const a=S.apps.find(x=>x.id===appId);return S.preps.filter(p=>p.appId===appId&&(!a?.archivedPreps?.includes(p.id)||p.content)).sort((x,y)=>(x.order??Infinity)-(y.order??Infinity)||(x.date||"9").localeCompare(y.date||"9"))};
 const prepOf=id=>roundsOf(id).find(p=>p.content);
-const roundLabel=r=>`${r.round||"准备"}${r.interviewer&&r.interviewer.type?" · "+r.interviewer.type.replace(/（.*）/,""):""}`;
-const reviewsOfRound=r=>S.reviews.filter(v=>v.prepId===r.id||(!v.prepId&&v.appId===r.appId&&v.round===r.round));
+const roundLabel=r=>`${r.label||r.round||"准备"}${r.interviewer&&r.interviewer.type?" · "+r.interviewer.type.replace(/（.*）/,""):""}`;
+const reviewsOfRound=r=>S.reviews.filter(v=>v.appId===r.appId&&v.prepId===r.id);
 function earlierReviews(r){const a=S.apps.find(x=>x.id===r.appId);const own=new Set(reviewsOfRound(r).map(v=>v.id));
-  const later=new Set(roundsOf(r.appId).filter(x=>x.id!==r.id&&(x.date||"9")>(r.date||"9")).flatMap(x=>reviewsOfRound(x).map(v=>v.id)));
+  const later=new Set(roundsOf(r.appId).filter(x=>x.id!==r.id&&x.order>r.order).flatMap(x=>reviewsOfRound(x).map(v=>v.id)));
   return reviewsFor(a).filter(v=>!own.has(v.id)&&!later.has(v.id)&&(!r.date||!v.date||v.date<=r.date.slice(0,10)))}
 const ivBrief=r=>({轮次:r.round,时间:r.date||"未定",面试官:[r.interviewer&&r.interviewer.name,r.interviewer&&r.interviewer.title].filter(Boolean).join("，")||"未知",面试官类型:(r.interviewer&&r.interviewer.type)||"未知",这类面试官通常关心:IV_FOCUS[(r.interviewer||{}).type]||"",已知的本轮关注点:r.focus||""});
 
-window.openPrep=id=>{S.prepApp=id;S.prepEdit=false;S.prepFull=false;CH.quote=null;CH.draft='';const rs=roundsOf(id);if(!rs.some(r=>r.id===S.prepRound))S.prepRound=(rs.find(r=>!reviewsOfRound(r).length)||rs[rs.length-1]||{}).id;drawPrep()};
+window.openPrep=id=>{S.prepApp=id;S.prepEdit=false;S.prepFull=false;CH.quote=null;CH.draft='';const rs=roundsOf(id);S.prepRound=currentRound(S.apps.find(a=>a.id===id))?.prepId;if(!rs.some(r=>r.id===S.prepRound))S.prepRound=(rs.find(r=>!reviewsOfRound(r).length)||rs[rs.length-1]||{}).id;drawPrep()};
 const ICON_FULL='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 const ICON_EXIT='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
 function drawPrep(){
@@ -652,22 +754,27 @@ function drawPrep(){
   if(AI_BUSY)document.querySelectorAll(".aiact").forEach(b=>b.disabled=true);
 }
 window.drawRoundForm=(id,preset)=>{const a=S.apps.find(x=>x.id===S.prepApp);const r=id?S.preps.find(p=>p.id===id):null;const rs=roundsOf(a.id);
-  const used=new Set(rs.map(x=>x.date));const ev=(a.events||[]).filter(e=>e.at&&!used.has(e.at)).sort((x,y)=>x.at.localeCompare(y.at)).find(e=>e.at>=todayStr())||null;
-  const last=rs[rs.length-1];const nxt=last?ROUND_NAMES[Math.min(Math.max(ROUND_NAMES.indexOf(last.round),0)+1,ROUND_NAMES.length-1)]:"一面";
-  const d=r||preset||{round:ev&&ROUND_NAMES.includes(ev.type)?ev.type:nxt,date:ev?ev.at:"",interviewer:{},focus:""};const iv=d.interviewer||{};
+  const d=r||preset||{round:"",date:"",interviewer:{},focus:""};const iv=d.interviewer||{};
   openModal(`<h2>${r?"编辑本轮面试信息":"准备下一轮"}</h2><div class="sub">${esc(a.company)}。面试官信息越具体，准备材料越有针对性。</div>
-  <div class="grid2"><label class="f">轮次<select id="rf_round">${opt(ROUND_NAMES,d.round)}</select></label>
+  <div class="grid2"><label class="f">轮次${roundInput("rf_round",d.round)}${roundChoices()}</label>
   <label class="f">时间<input type="datetime-local" id="rf_date" value="${esc(d.date||"")}"></label>
   <label class="f">面试官类型<select id="rf_type"><option value="">不确定</option>${IV_TYPES.map(t=>`<option ${t===iv.type?"selected":""}>${t}</option>`).join("")}</select></label>
   <label class="f">面试官姓名（可不填）<input id="rf_name" value="${esc(iv.name||"")}"></label>
   <label class="f full">面试官职位 / 背景（可不填）<input id="rf_title" value="${esc(iv.title||"")}" placeholder="例如：策略产品负责人，创作者方向在他手下"></label>
   <label class="f full">本轮关注点（可不填）<textarea id="rf_focus" placeholder="例如：猎头说这一轮主要看业务判断和分成机制">${esc(d.focus||"")}</textarea></label></div>
-  <footer class="mfoot">${r?`<button class="linkbtn danger" onclick="confirmDel('preps','${r.id}',this)">删除这一轮</button>`:""}<span class="spacer"></span><button class="btn" onclick="drawPrep()">取消</button><button class="btn ${r?"pri":""}" onclick="saveRound('${r?r.id:""}',false)">保存</button>${r?"":`<button class="btn pri" onclick="saveRound('',true)">保存并生成材料</button>`}</footer>`)};
+  <footer class="mfoot">${r?`<button class="linkbtn danger" onclick="confirmDel('preps','${r.id}',this)">删除准备材料</button>`:""}<span class="spacer"></span><button class="btn" onclick="drawPrep()">取消</button><button class="btn ${r?"pri":""}" onclick="saveRound('${r?r.id:""}',false)">保存</button>${r?"":`<button class="btn pri" onclick="saveRound('',true)">保存并生成材料</button>`}</footer>`)};
 window.saveRound=async(id,auto)=>{const a=structuredClone(S.apps.find(x=>x.id===S.prepApp));const old=id?S.preps.find(p=>p.id===id):null;
-  const r={...(old||{id:newId("rd"),appId:a.id,content:"",prev:[]}),round:$("#rf_round").value,date:$("#rf_date").value,focus:$("#rf_focus").value.trim(),
+  const r={...(old||{id:newId("rd"),appId:a.id,content:"",prev:[]}),round:$("#rf_round").value.trim(),date:$("#rf_date").value,focus:$("#rf_focus").value.trim(),
     interviewer:{type:$("#rf_type").value,name:$("#rf_name").value.trim(),title:$("#rf_title").value.trim()}};
+  if(!r.round)return toast("请填写轮次名称");
+  if(r.round!=="笔试"&&STAGES.indexOf(a.stage)<3){a.history=[...(a.history||[]),a.stage];a.stage="面试中";a.progressAt=todayStr()}
+  let e=a.events.find(x=>x.prepId===r.id);
+  if(!e){e={prepId:r.id,dur:60};a.events.push(e)}
+  if(e.at&&a.nextAt===e.at)a.nextAt=r.date;
+  if(e.at!==r.date&&!finished(e))delete e.result;
+  e.type=r.round;e.at=r.date;
   await save("preps",r);S.prepRound=r.id;
-  if(r.date&&!(a.events||[]).some(e=>e.at===r.date)){a.events=[...(a.events||[]),{type:EVTYPES.includes(r.round)?r.round:"其他",at:r.date,dur:60}];await save("apps",a)}
+  await save("apps",a);
   drawPrep();if(auto)setTimeout(genPrep,60)};
 window.nextRound=()=>{if(S.prepEdit&&prepDirty()&&!confirm("放弃未保存的修改？"))return;S.prepEdit=false;drawRoundForm(null)};
 async function saveRoundContent(id,content,reason){const old=S.preps.find(p=>p.id===id);
@@ -859,7 +966,7 @@ window.drawImport=(appId,roundId)=>{if(appId)S.prepApp=appId;if(!S.apps.some(x=>
   <div class="sub">粘贴飞书妙记、豆包或腾讯会议的纪要或逐字稿，自动整理成这一轮的复盘，并保存原文。</div>
   <div class="grid2"><label class="f">关联投递<select id="im_app" onchange="drawImport(this.value,'')">${S.apps.map(x=>`<option value="${x.id}" ${x.id===a.id?"selected":""}>${esc(x.company)}｜${esc(x.role||"")}</option>`).join("")}</select></label>
   <label class="f">哪一轮<select id="im_round">${rs.map(r=>`<option value="${r.id}" ${r.id===S.prepRound?"selected":""}>${esc(roundLabel(r))}${r.date?" · "+esc(shortDT(r.date)):""}</option>`).join("")}<option value="" ${S.prepRound?"":"selected"}>＋ 新的一轮</option></select></label></div>
-  <div class="grid2" id="im_new" ${S.prepRound?"hidden":""}><label class="f">轮次<select id="im_rname">${opt(ROUND_NAMES,"一面")}</select></label><label class="f">日期<input type="date" id="im_date" value="${todayStr()}"></label></div>
+  <div class="grid2" id="im_new" ${S.prepRound?"hidden":""}><label class="f">轮次${roundInput("im_rname","")}${roundChoices()}</label><label class="f">日期<input type="date" id="im_date" value="${todayStr()}"></label></div>
   <label class="f">纪要或逐字稿<textarea id="im_text" style="min-height:240px" placeholder="把纪要或转写全文粘贴到这里">${DEMO?esc(DEMO_TRANSCRIPT):""}</textarea></label>
   <label class="f">也可以上传文本文件（.txt / .md）<input type="file" id="im_file" accept=".txt,.md,text/plain,text/markdown" onchange="readImFile(this)"></label>
   <div class="sub" id="aiStatus" aria-live="polite">${AI_BUSY?esc(AI_LABEL):""}</div>
@@ -870,7 +977,7 @@ window.readImFile=inp=>{const f=inp.files&&inp.files[0];if(!f)return;const r=new
 window.genReview=async()=>{if(AI_BUSY)return;const a=S.apps.find(x=>x.id===S.prepApp);const text=$("#im_text").value.trim();
   if(text.length<100){toast("内容太短，请粘贴完整的纪要或逐字稿");return}
   let rd=S.preps.find(p=>p.id===$("#im_round").value);
-  if(!rd){rd={id:newId("rd"),appId:a.id,round:$("#im_rname").value,date:$("#im_date").value,interviewer:{},focus:"",content:"",prev:[]};await save("preps",rd)}
+  if(!rd){const name=$("#im_rname").value.trim();if(!name)return toast("请填写轮次名称");rd={id:newId("rd"),appId:a.id,round:name,date:$("#im_date").value,interviewer:{},focus:"",content:"",prev:[]};await save("preps",rd);const changed=structuredClone(a);if(name!=="笔试"&&STAGES.indexOf(changed.stage)<3){changed.history=[...(changed.history||[]),changed.stage];changed.stage="面试中";changed.progressAt=todayStr()}changed.events.push({type:name,at:"",day:rd.date,dur:60,prepId:rd.id,result:"待反馈"});await save("apps",changed)}
   S.prepRound=rd.id;const round=rd.round,date=(rd.date||todayStr()).slice(0,10);
   busy(true,"正在整理复盘，大约需要 1 分钟…");
   try{const out=await aiStream({max_tokens:8000,
@@ -1019,13 +1126,13 @@ function statsHTML(){
   const inter=A.filter(a=>INTERVIEW_STAGES.some(s=>reached(a,s))||a.stage==="Offer").length;
   const offer=A.filter(a=>a.stage==="Offer").length;
   const pct=(a,b)=>b?Math.round(a/b*100)+"%":"–";
-  const steps=STAGES.slice(0,7).map(st=>[st,cnt(st)]);
+  const steps=STAGES.slice(0,-1).map(st=>[st,cnt(st)]);
   return `<section class="kpis">
       <div class="tile click" role="button" tabindex="0" onclick="filterApps('all')"><div class="row"><span class="icon soft">${ICON.send}</span><span class="lbl">投递</span></div><div class="big">${n}</div></div>
       <div class="tile sage click" role="button" tabindex="0" onclick="filterApps('interview')"><div class="row"><span class="icon">${ICON.chat}</span><span class="lbl">进入面试</span></div><div class="big">${inter}<small>${pct(inter,n)}</small></div></div>
       <div class="tile lime click" role="button" tabindex="0" onclick="filterApps('offer')"><div class="row"><span class="icon">${ICON.star}</span><span class="lbl">Offer</span></div><div class="big">${offer}<small>${pct(offer,n)}</small></div></div>
     </section>
-    <section class="tile ftile"><div class="row"><span class="lbl">阶段转化</span><span class="spacer"></span><span class="fhint">圈内为累计转化率 · <b style="color:var(--bad)">▼</b> 在该环节未通过</span></div><div class="fscroll">${funnelSVG(steps,n)}</div></section>
+    <section class="tile ftile"><div class="row"><span class="lbl">阶段转化</span><span class="spacer"></span><span class="fhint">圈内为累计转化率 · <b style="color:var(--bad)">▼</b> 在该环节未通过</span></div><div class="fscroll">${funnelSVG(steps,n)}</div>${roundStats(A)}</section>
     <section class="ov"><div class="ovl">${todoCard()}</div><div class="ovr">${calCard()}</div></section>`;
 }
 function todoCard(){
@@ -1052,6 +1159,7 @@ function calCard(){
   return `<div class="tile calcard"><div class="cal-head"><b>${y} 年 ${m+1} 月</b>${clashN?`<span class="chip bad">${clashN} 场时间冲突</span>`:""}<span class="spacer"></span><button class="btn sm" onclick="calShift(-1)" aria-label="上个月">←</button><button class="btn sm" onclick="S.calMonth=null;S.calSel=null;render()">本月</button><button class="btn sm" onclick="calShift(1)" aria-label="下个月">→</button></div>
   <div class="cal">${["一","二","三","四","五","六","日"].map(d=>`<div class="dow">${d}</div>`).join("")}${cells}</div>
   <div class="calleg"><span><i class="lg-int"></i>面试</span><span><i class="lg-test"></i>笔试</span><span><i class="lg-todo"></i>待办</span><span><i class="lg-clash"></i>时间冲突</span></div>
+  <div class="row calendar-sync"><span class="sub" id="calendarStatus" aria-live="polite">${esc(calendarStatus())}</span><span class="spacer"></span><button class="btn sm" onclick="openCalendar()">Google 日历</button></div>
 </div>`;
 }
 const FILTERS={
@@ -1075,7 +1183,7 @@ function renderApps(){
   h+=S.view==="board"?boardHTML():listHTML();
   return h;
 }
-function progBar(a){const steps=7;let i=a.stage==="未通过"?Math.max(...(a.history||[]).map(h=>STAGES.indexOf(h)),0):STAGES.indexOf(a.stage);
+function progBar(a){const steps=STAGES.length-1;let i=a.stage==="未通过"?Math.max(...(a.history||[]).map(h=>STAGES.indexOf(h)),0):STAGES.indexOf(a.stage);
   const cls=a.stage==="未通过"?"bad":a.stage==="Offer"?"offer":"";
   return `<div class="prog ${cls}" title="${esc(a.stage)}">${Array.from({length:steps},(_,k)=>`<i class="${k<=i?"on":""}"></i>`).join("")}</div>`}
 const stageChip=a=>`<span class="chip ${a.stage==="未通过"?"bad":a.stage==="Offer"?"good":"stage"}">${esc(a.stage)}</span>`;
@@ -1085,7 +1193,7 @@ function listHTML(){
   return `<div class="cards">${[...L].sort((a,b)=>(b.appliedAt||"").localeCompare(a.appliedAt||"")).map(a=>{const d=daysSince(a.progressAt||a.appliedAt);const rc=rvCount(a);
   return `<article class="acard ${isStale(a)?"stale":""}" onclick="if(!event.target.closest('button'))editApp('${a.id}')" tabindex="0">
     <div class="ahead"><span class="avatar">${avatarOf(a.company)}</span><div style="min-width:0;flex:1"><div class="co">${esc(a.company.replace(/（.*?）/,""))}</div><div class="sub one">${esc(a.role)}</div></div>${stageChip(a)}</div>
-    ${progBar(a)}
+    ${progBar(a)}${roundProgress(a)}
     ${a.nextStep&&!isClosed(a)||a.stage==="Offer"&&a.nextStep?`<div class="nextline"><span class="nl-ic">${ICON.clock}</span><span class="one">${esc(a.nextStep)}</span>${a.nextAt?`<span class="nl-t">${shortDT(a.nextAt)}</span>`:""}<button class="donebtn" onclick="doneStep('${a.id}')" title="标记完成" aria-label="标记完成：${esc(a.nextStep)}">✓</button></div>`:""}
     <div class="afoot"><span>${esc(a.city)}</span><span>${esc(a.channel)}</span>${verOf(a.resumeId)?`<span class="chip ver" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}${isStale(a)?`<span class="chip stale">${d} 天无进展</span>`:""}<span class="spacer"></span><button class="btn sm ghost" onclick="openPrep('${a.id}')">${prepOf(a.id)?"准备材料":"准备"}</button><button class="btn sm ghost" onclick="showCoReviews('${a.id}')">${rc?"复盘 "+rc:"复盘"}</button></div></article>`}).join("")}</div>`;
 }
@@ -1095,22 +1203,119 @@ function boardHTML(){
   <p class="note">拖动卡片到其他列即可改阶段；手机上用卡片里的「下一阶段 →」。</p>`;
 }
 function cardHTML(a){
-  const i=STAGES.indexOf(a.stage);const canNext=i<6;const rc=rvCount(a);
+  const i=STAGES.indexOf(a.stage);const canNext=i<STAGES.indexOf("Offer");const rc=rvCount(a);
   return `<div class="card ${isStale(a)?"stale":""}" draggable="true" tabindex="0" ondragstart="event.dataTransfer.setData('text/plain','${a.id}')" onclick="if(!event.target.closest('button'))editApp('${a.id}')">
     <div class="ahead"><div style="min-width:0;flex:1"><div class="co one">${esc(a.company.replace(/（.*?）/,""))}</div><div class="sub one">${esc(a.role)} · ${esc(a.city)}</div></div>${canNext?`<button class="nextbtn" onclick="moveStage('${a.id}','${STAGES[i+1]}')" title="移到「${STAGES[i+1]}」" aria-label="移到下一阶段：${STAGES[i+1]}">→</button>`:""}</div>
-    ${progBar(a)}${a.nextStep?`<div class="next one">${esc(a.nextStep)}</div>`:""}
+    ${progBar(a)}${roundProgress(a)}${a.nextStep?`<div class="next one">${esc(a.nextStep)}</div>`:""}
     ${isStale(a)?`<div><span class="chip stale">${daysSince(a.progressAt||a.appliedAt)} 天无进展</span></div>`:""}<div class="afoot" style="justify-content:flex-end">${verOf(a.resumeId)?`<span class="chip ver" style="margin-right:auto" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}<button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button><button class="btn sm ghost" onclick="showCoReviews('${a.id}')">${rc?"复盘 "+rc:"复盘"}</button></div></div>`;
 }
 window.dropCard=(e,st)=>{e.preventDefault();e.currentTarget.classList.remove("over");moveStage(e.dataTransfer.getData("text/plain"),st)};
 window.moveStage=(id,st)=>{const a=S.apps.find(x=>x.id===id);if(!a||a.stage===st)return;const o=structuredClone(a);o.history=[...(o.history||[]),o.stage];o.stage=st;o.progressAt=todayStr();save("apps",o)};
 
 /* calendar */
-function allEvents(){const ev=[];S.apps.forEach(a=>{(a.events||[]).forEach((e,i)=>{if(e.at)ev.push({...e,app:a,key:a.id+i,start:new Date(e.at),end:new Date(new Date(e.at).getTime()+(+e.dur||60)*6e4)})});
+function allEvents(){const ev=[];S.apps.forEach(a=>{(a.events||[]).forEach((e,i)=>{if(e.at&&e.result!=="已取消")ev.push({...e,app:a,key:a.id+i,start:new Date(e.at),end:new Date(new Date(e.at).getTime()+(+e.dur||60)*6e4)})});
     // dated next step with no matching interview → show it as a to-do
     if(a.nextStep&&a.nextAt&&a.stage!=="未通过"&&!(a.events||[]).some(e=>e.at===a.nextAt)){const at=a.nextAt.length>10?a.nextAt:a.nextAt+"T09:00";
       ev.push({type:"待办",todo:true,title:a.nextStep,at,dur:30,app:a,key:a.id+"todo",start:new Date(at),end:new Date(new Date(at).getTime()+30*6e4)})}});
   ev.forEach(x=>x.clash=ev.some(y=>y!==x&&x.start<y.end&&y.start<x.end));return ev}
 window.calShift=d=>{S.calSel=null;let[y,m]=S.calMonth;m+=d;if(m<0){m=11;y--}if(m>11){m=0;y++}S.calMonth=[y,m];render()};
+
+/* Google Calendar · primary only */
+let calendar={};
+function identifyEvents(a){for(const e of a.events||[])e.uid??=crypto.randomUUID()}
+const localZone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
+const calErrors={
+  setup:"Google 日历待配置",login:"请重新登录工作台",state:"授权已过期，请重新连接",auth:"请重新授权 Google 日历",
+  date:"请检查安排的时间和时长",shared:"已暂停同步，请检查是否给工作台日程添加了参与者、重复规则或副本",
+  google:"Google 日历同步失败，请重试",busy:"另一台设备正在同步，请稍后重试",snapshot:"未能完整读取投递，请重试",
+  cancelled:"已取消授权",revocation:"已停止同步，请在 Google 账号中移除工作台权限"
+};
+function calendarStatus(){
+  if(DEMO)return "示例模式";
+  if(location.protocol==="file:")return "请在网页版连接";
+  if(calendar.busy)return "正在连接 Google 日历…";
+  if(calendar.error)return calErrors[calendar.error]||"日历服务连接失败，请重试";
+  if(!calendar.connected)return "未连接";
+  return calendar.last?"已同步 · "+new Date(calendar.last).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"已连接";
+}
+function refreshCalendar(){
+  const el=$("#calendarStatus");if(el)el.textContent=calendarStatus();
+  if($("#calendarPanel"))openCalendar();
+}
+async function calendarRequest(state,action,args={}){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session||session.user.id!==state.owner||state!==calendar)throw Error("login");
+  const r=await fetch(SB_URL+"/functions/v1/calendar",{method:"POST",headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+session.access_token},
+    body:JSON.stringify({action,...args}),signal:AbortSignal.timeout(60000)});
+  const result=await r.json();
+  if(!r.ok)throw Error(r.status===404?"setup":result.error||"server");
+  return result;
+}
+async function initCalendar(owner){
+  if(location.protocol==="file:"||DEMO)return;
+  calendar={owner};
+  const reply=sessionStorage.getItem("jd.calendar.result");
+  sessionStorage.removeItem("jd.calendar.result");
+  if(reply){
+    openCalendar();
+    const result=JSON.parse(reply);
+    if(result.error){await runCalendar("status");calendar.error=result.error==="state"?"state":"cancelled";refreshCalendar();return}
+    await runCalendar("finish",result);
+  }else await runCalendar("status");
+}
+function queueCalendar(){
+  const state=calendar;
+  if(!USER||DEMO||state.owner!==USER.id||state.connected===false)return;
+  clearTimeout(state.timer);
+  state.timer=setTimeout(()=>{if(calendar!==state)return;if(state.busy)state.pending=true;else runCalendar(state.connected?"sync":"status")},450);
+}
+async function runCalendar(action,args={}){
+  const state=calendar;
+  if(!USER||DEMO||state.busy||state.owner!==USER.id)return;
+  state.busy=true;state.error="";refreshCalendar();
+  try{
+    let result=await calendarRequest(state,action,args);
+    if(state!==calendar)return;
+    if(action==="start"){
+      if(new URL(result.url).origin!=="https://accounts.google.com")throw Error("server");
+      sessionStorage.setItem("jd.calendar.state",result.state);location.assign(result.url);return;
+    }
+    Object.assign(state,result);
+    if(result.revoked===false)state.error="revocation";
+    if((action==="finish"||action==="status")&&result.connected){
+      Object.assign(state,await calendarRequest(state,"sync"));
+    }
+    state.retries=0;
+  }catch(e){
+    state.error=e instanceof TypeError&&action==="status"?"setup":e.message;
+    if(e.message==="busy"&&action==="sync"&&(state.retries||0)<3){
+      state.retries=(state.retries||0)+1;
+      setTimeout(()=>{if(calendar===state&&state.connected)runCalendar("sync",args)},2500*state.retries);
+    }
+  }finally{
+    state.busy=false;
+    if(state===calendar){refreshCalendar();if(state.pending){state.pending=false;queueCalendar()}}
+  }
+}
+window.openCalendar=()=>{
+  const c=calendar,offline=DEMO||location.protocol==="file:",disabled=c.busy?"disabled":"";
+  const button=(text,handler,cls="btn pri")=>`<button class="${cls}" ${disabled} onclick="${handler}">${text}</button>`;
+  openModal(`<div class="calendar-settings" id="calendarPanel" style="display:contents">
+    <h2>Google 日历</h2>
+    <div class="row"><b>主日历</b><span class="sub" role="status">${esc(calendarStatus())}</span></div>
+    <div class="sub">工作台 → Google 主日历 · ${esc(c.zone||localZone())}</div>
+    <div>同步未结束的笔试和面试安排，包括公司、岗位、时间、日历备注及工作台链接。改期和删除会同步到 Google。</div>
+    ${!c.connected?`<div class="sub">Google 授权范围包括你拥有的日历中的日程。工作台只管理自己写入主日历的日程。</div>`:
+    `<section class="evsec"><b>提前提醒</b><div class="row">${[1440,60,30,15,10].map(n=>`<label class="row"><input type="checkbox" name="calReminder" value="${n}" ${c.reminders?.includes(n)?"checked":""} ${disabled}>${n===1440?"1 天":n===60?"1 小时":n+" 分钟"}</label>`).join("")}</div></section>`}
+    <footer class="mfoot">
+    ${c.connected?button("解除绑定","disconnectCalendar()","linkbtn danger"):""}<span class="spacer"></span>
+    <button class="btn" onclick="closeModal()">关闭</button>
+    ${offline?"":c.error==="auth"||c.connected===false||c.error==="state"?button(c.connected?"重新授权":"连接 Google 日历","runCalendar('start',{zone:localZone()})"):
+      c.connected?button("保存并同步","saveCalendar()"):button(c.busy?"连接中…":"重试","runCalendar('status')")}
+    </footer></div>`);
+};
+window.saveCalendar=()=>runCalendar("sync",{reminders:Array.from(document.querySelectorAll('[name=calReminder]:checked'),x=>Number(x.value))});
+window.disconnectCalendar=()=>{if(confirm("解除绑定后停止同步，已写入 Google 主日历的日程会保留。确认解除绑定？"))runCalendar("disconnect")};
 
 /* app modal */
 let draft=null;
@@ -1138,29 +1343,63 @@ function drawAppModal(isNew){
     ${verOf(a.resumeId)?`<details class="tx full"><summary>查看投递的简历：${esc(verLabel(verOf(a.resumeId)))}</summary><div class="md pfprev">${verOf(a.resumeId).content?mdHTML(verOf(a.resumeId).content):'<p class="sub">这个版本还没有内容，去「我的履历」里补充。</p>'}</div></details>`:""}
     <label class="f full">备注<textarea id="f_notes">${esc(a.notes)}</textarea></label>${(a.log||[]).length?`<div class="full"><div class="lbl" style="margin-bottom:6px">已完成</div><div class="donelog">${[...a.log].reverse().map(l=>`<div><span class="mono sub">${+l.date.slice(5,7)}/${+l.date.slice(8,10)}</span><span>✓ ${esc(l.text)}</span></div>`).join("")}</div></div>`:""}
   </div>
-  <section class="evsec"><div class="evhead"><span class="evtitle">笔试 / 面试安排</span><button class="linkbtn" onclick="syncApp();draft.events.push({type:'一面',at:'',dur:60});drawAppModal(${isNew})">＋ 添加安排</button></div>
+  <section class="evsec"><div class="evhead"><span class="evtitle">笔试 / 面试轮次</span><div class="row"><button class="linkbtn" onclick="changeRound('test',0,${isNew})">＋ 添加笔试</button><button class="linkbtn" onclick="changeRound('add',0,${isNew})">＋ 添加轮次</button></div></div>${roundChoices()}
   ${(a.events||[]).length?(a.events||[]).map((e,i)=>`<div class="evrow">
-    <label class="f ev-t">类型<select id="ev_t${i}">${opt(EVTYPES,e.type)}</select></label>
-    <label class="f ev-a">时间<input type="datetime-local" id="ev_a${i}" value="${esc(e.at)}"></label>
+    <div class="row ev-tools"><b>${e.type==="笔试"?"笔试":"第 "+(interviews(a).indexOf(e)+1)+" 轮"}</b><span class="spacer"></span>
+    <button class="iconbtn" aria-label="上移" ${!i?"disabled":""} title="上移" onclick="changeRound('up',${i},${isNew})">↑</button>
+    <button class="iconbtn" aria-label="下移" ${i===a.events.length-1?"disabled":""} title="下移" onclick="changeRound('down',${i},${isNew})">↓</button>
+    <button class="iconbtn" aria-label="删除这项安排" title="删除这项安排" onclick="changeRound('delete',${i},${isNew})">✕</button></div>
+    <label class="f ev-t">类型${roundInput("ev_t"+i,e.type)}</label>
+    <label class="f">状态<select id="ev_s${i}" onchange="this.dataset.edited='1'">${opt(RESULTS,statusOf(e))}</select></label>
     <label class="f ev-d">时长<span class="suffix"><input type="number" id="ev_d${i}" value="${e.dur||60}" min="10" step="5"><em>分钟</em></span></label>
-    <button class="iconbtn ev-x" onclick="syncApp();draft.events.splice(${i},1);drawAppModal(${isNew})" aria-label="删除这项安排" title="删除这项安排">✕</button>
+    <label class="f ev-a">时间<input type="datetime-local" id="ev_a${i}" value="${esc(e.at)}"></label>
+    <label class="f ev-note">日历备注<input id="ev_note${i}" maxlength="1500" placeholder="面试链接或备注（可选）" value="${esc(e.calendarNote||"")}"></label>
   </div>`).join(""):`<div class="sub">还没有安排。</div>`}</section>
   <footer class="mfoot">${isNew?"":`<button class="linkbtn danger" id="delBtn" onclick="confirmDel('apps','${a.id}',this)">删除这条投递</button>`}<span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="commitApp()">保存</button></footer>`);
 }
+window.changeRound=(action,i,isNew)=>{
+  syncApp();const list=draft.events;
+  if(action==="add"||action==="test")list.push({type:action==="test"?"笔试":"",at:"",dur:60,uid:crypto.randomUUID()});
+  else if(action==="delete"){
+    const e=list[i];
+    if(e.prepId){
+      if(!confirm("删除这项安排并停止同步？已有准备材料和复盘会保留。"))return;
+      (draft.archivedPreps??=[]).push(e.prepId);
+    }
+    if(e.at&&e.at===draft.nextAt)draft.nextAt="";
+    list.splice(i,1);
+  }else{
+    const j=action==="up"?i-1:i+1;[list[i],list[j]]=[list[j],list[i]];
+  }
+  drawAppModal(isNew);
+  const target=action==="add"||action==="test"?list.length-1:action==="up"?i-1:action==="down"?i+1:i;
+  $("#ev_t"+target)?.focus();
+};
 window.syncApp=()=>{const a=draft;["company","role","city","channel","resumeId","appliedAt","stage","nextStep","nextAt","notes"].forEach(k=>{const el=$("#f_"+k);if(el)a[k]=el.value.trim()});
-  (a.events||[]).forEach((e,i)=>{if($("#ev_t"+i)){e.type=$("#ev_t"+i).value;e.at=$("#ev_a"+i).value;e.dur=+$("#ev_d"+i).value||60}})};
+  (a.events||[]).forEach((e,i)=>{if($("#ev_t"+i)){const status=$("#ev_s"+i),at=$("#ev_a"+i).value;
+    if(status.dataset.edited)e.result=status.value;
+    else if(e.at!==at&&!finished(e))delete e.result;
+    e.type=$("#ev_t"+i).value.trim();e.at=at;e.dur=+$("#ev_d"+i).value||60;e.calendarNote=$("#ev_note"+i).value.trim()}})};
 window.commitApp=()=>{syncApp();const a=draft;if(!a.company){toast("请填写公司");return}
   const old=S.apps.find(x=>x.id===a.id);
   // keep 下一步时间 and the matching 笔试/面试安排 in sync, whichever one was edited
-  if(old&&old.nextAt){const oe=old.events||[];a.events=a.events||[];
-    if(a.nextAt&&a.nextAt!==old.nextAt)a.events.forEach((e,i)=>{if(e.at===old.nextAt&&oe[i]&&oe[i].at===old.nextAt)e.at=a.nextAt});
-    else if(a.nextAt===old.nextAt){const i=oe.findIndex(e=>e.at===old.nextAt);if(i>=0&&a.events[i]&&a.events[i].at&&a.events[i].at!==old.nextAt)a.nextAt=a.events[i].at}}
+  if(a.events.some(e=>!e.type))return toast("请填写每轮的类型");
+  if(a.events.some(e=>e.dur<=0))return toast("请填写有效时长");
+  if(old?.nextAt){
+    const original=old.events?.find(e=>e.at===old.nextAt);
+    const changed=original&&a.events.find(e=>e.uid===original.uid);
+    if(changed){
+      if(a.nextAt&&a.nextAt!==old.nextAt&&changed.at===old.nextAt)changed.at=a.nextAt;
+      else if(a.nextAt===old.nextAt)a.nextAt=changed.result==="已取消"?"":changed.at;
+    }
+  }
+  if(a.events.some(e=>e.type!=="笔试"&&e.result!=="已取消"&&(e.at||e.result)&&!old?.events?.some(o=>o.uid===e.uid&&o.at===e.at&&o.result===e.result))&&STAGES.indexOf(a.stage)<3&&(!old||old.stage===a.stage))a.stage="面试中";
   if(old&&old.stage!==a.stage){a.history=[...(a.history||[]),old.stage];a.progressAt=todayStr()}
   else if(old&&(old.nextStep!==a.nextStep||old.nextAt!==a.nextAt||JSON.stringify(old.events)!==JSON.stringify(a.events)))a.progressAt=todayStr();
   delete a.example;save("apps",a);closeModal()};
 window.newVerFromApp=()=>{syncApp();if(draft.resumeId==="__new")draft.resumeId="";if(!draft.company){toast("先填写公司");drawAppModal(!S.apps.some(x=>x.id===draft.id));return}
   const id=draft.id;commitApp();openProfile({newFor:id})};
-window.doneStep=id=>{const a=S.apps.find(x=>x.id===id);if(!a)return;const i=STAGES.indexOf(a.stage);const nx=!isClosed(a)&&i<6?STAGES[i+1]:null;
+window.doneStep=id=>{const a=S.apps.find(x=>x.id===id);if(!a)return;const i=STAGES.indexOf(a.stage);const nx=!isClosed(a)&&i<STAGES.indexOf("Offer")?STAGES[i+1]:null;
   openModal(`<h2>完成这一步</h2>
   <div class="nextline"><span class="nl-ic">✓</span><span><b>${esc(a.nextStep)}</b><span class="sub"> · ${esc(a.company.replace(/（.*?）/,""))}</span></span></div>
   ${nx?`<label class="row" style="font-size:18px;cursor:pointer"><input type="checkbox" id="d_adv"> 同时推进到「${nx}」<span class="sub">当前在「${esc(a.stage)}」</span></label>`:""}
@@ -1173,7 +1412,7 @@ window.commitDone=id=>{const a=structuredClone(S.apps.find(x=>x.id===id));const 
   a.nextStep=$("#d_next").value.trim();a.nextAt=a.nextStep?$("#d_at").value:"";
   if($("#d_adv")?.checked){const i=STAGES.indexOf(a.stage);a.history=[...(a.history||[]),a.stage];a.stage=STAGES[i+1]}
   a.progressAt=t;save("apps",a);closeModal()};
-window.confirmDel=(c,id,btn)=>{if(btn.dataset.sure){remove(c,id);closeModal()}else{btn.dataset.sure=1;btn.textContent="再点一次确认删除"}};
+window.confirmDel=(c,id,btn)=>{if(btn.dataset.sure){if(c==="preps"){const p=S.preps.find(x=>x.id===id);const a=S.apps.find(x=>x.id===p?.appId);remove(c,id);if(a)linkRounds(a)}else remove(c,id);closeModal()}else{btn.dataset.sure=1;btn.textContent="再点一次确认删除"}};
 
 /* reviews for one company */
 window.showCoReviews=id=>{const a=S.apps.find(x=>x.id===id);const ids=S.apps.filter(x=>x.company===a.company).map(x=>x.id);
@@ -1187,7 +1426,7 @@ function reviewHTML(r,compact){
   const qs=(r.questions||[]).filter(q=>!S.rvType||compact||q.type===S.rvType);
   const all=r.questions||[];const QC={"专业题":"var(--ink)","行为题":"#5d6369","案例题":"var(--lime)","背景题":"#b9ece2","其他":"#c9ced3"};
   const weakN=all.filter(q=>q.weak).length;
-  return `<article class="rv ${compact?"":"click"}" ${compact?"":`role="button" tabindex="0" onclick="if(!event.target.closest('button'))editReview('${r.id}')"`}><div class="ahead"><span class="avatar">${avatarOf(a?.company)}</span><div style="flex:1;min-width:0"><b>${a?`<button class="linkish" onclick="filterApps('company','${esc(a.company)}')">${esc(a.company)}</button>`:"已删除"}</b><div class="sub">${esc(a?.role||"")}</div></div><span class="chip stage">${esc(r.round)}</span></div>
+  return `<article class="rv ${compact?"":"click"}" ${compact?"":`role="button" tabindex="0" onclick="if(!event.target.closest('button'))editReview('${r.id}')"`}><div class="ahead"><span class="avatar">${avatarOf(a?.company)}</span><div style="flex:1;min-width:0"><b>${a?`<button class="linkish" onclick="filterApps('company','${esc(a.company)}')">${esc(a.company)}</button>`:"已删除"}</b><div class="sub">${esc(a?.role||"")}</div></div><span class="chip stage">${esc(S.preps.find(p=>p.id===r.prepId)?.label||r.round)}</span></div>
   <div class="row sub"><span class="mono">${esc(r.date)}</span><span>· ${all.length} 题</span>${weakN?`<span class="chip bad">${weakN} 处没答好</span>`:`<span class="chip good">都答上了</span>`}</div>
   <div class="qmix">${all.map(q=>`<i style="flex:1;background:${QC[q.type]||"var(--sunk)"}" title="${esc(q.type)}"></i>`).join("")}</div>
   ${qs.map(q=>`<div class="q"><div><span class="chip">${esc(q.type)}</span> <b>${esc(q.q)}</b></div>${q.answer?`<div><span class="qlbl">回答要点</span> ${esc(q.answer)}</div>`:""}${q.weak?`<div class="weak"><span class="qlbl">没答好</span> ${esc(q.weak)}</div>`:""}</div>`).join("")}
@@ -1206,15 +1445,18 @@ window.editReview=(id,appId)=>{
   drawReview(!id)};
 function drawReview(isNew){const r=draft;
   openModal(`<h2>${isNew?"写复盘":"编辑复盘"}</h2><div class="grid2">
-  <label class="f full">关联投递<select id="r_app">${S.apps.map(a=>`<option value="${a.id}" ${a.id===r.appId?"selected":""}>${esc(appLabel(a))}</option>`).join("")}</select></label>
-  <label class="f">轮次<select id="r_round">${opt(["笔试","一面","二面","三面","HR 面","其他"],r.round)}</select></label>
+  <label class="f full">关联投递<select id="r_app" onchange="syncRv();draft.prepId='';drawReview(${isNew})">${S.apps.map(a=>`<option value="${a.id}" ${a.id===r.appId?"selected":""}>${esc(appLabel(a))}</option>`).join("")}</select></label>
+  <label class="f">关联轮次<select id="r_round" onchange="syncRv();drawReview(${isNew})">${roundsOf(r.appId).map(p=>`<option value="${esc(p.id)}" ${p.id===r.prepId?"selected":""}>${esc(p.label||p.round)}</option>`).join("")}<option value="" ${!r.prepId||!roundsOf(r.appId).some(p=>p.id===r.prepId)?"selected":""}>自定义</option></select></label>
+  ${!roundsOf(r.appId).some(p=>p.id===r.prepId)?`<label class="f">轮次名称${roundInput("r_name",r.round)}${roundChoices()}</label>`:""}
   <label class="f">日期<input type="date" id="r_date" value="${esc(r.date)}"></label></div>
   <div class="row" style="justify-content:space-between"><b>被问到的问题</b><button class="btn sm" onclick="syncRv();draft.questions.push({type:'专业题',q:'',answer:'',weak:''});drawReview(${isNew})">＋ 添加问题</button></div>
   <div class="sublist">${r.questions.map((q,i)=>`<div class="subitem"><div class="row"><select id="q_t${i}" class="btn sm">${opt(QTYPES,q.type)}</select><span class="spacer"></span><button class="btn sm del" onclick="syncRv();draft.questions.splice(${i},1);drawReview(${isNew})">删除</button></div>
    <label class="f">问题<input id="q_q${i}" value="${esc(q.q)}"></label><label class="f">我的回答要点<textarea id="q_a${i}">${esc(q.answer)}</textarea></label><label class="f">没答好的地方<textarea id="q_w${i}">${esc(q.weak)}</textarea></label></div>`).join("")}</div>
   <label class="f">下一次改进点<textarea id="r_improve">${esc(r.improve)}</textarea></label>
   <div class="row">${isNew?"":`<button class="btn del" onclick="confirmDel('reviews','${r.id}',this)">删除</button>`}<span class="spacer"></span><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="commitRv()">保存</button></div>`)}
-window.syncRv=()=>{const r=draft;r.appId=$("#r_app").value;r.round=$("#r_round").value;r.date=$("#r_date").value;r.improve=$("#r_improve").value.trim();
+window.syncRv=()=>{const r=draft;r.appId=$("#r_app").value;const p=roundsOf(r.appId).find(p=>p.id===$("#r_round").value);
+  r.date=p?.date&&p.id!==r.prepId?p.date.slice(0,10):$("#r_date").value;
+  r.prepId=p?.id||"";r.round=p?.round||$("#r_name")?.value.trim()||r.round;r.improve=$("#r_improve").value.trim();
   r.questions.forEach((q,i)=>{q.type=$("#q_t"+i).value;q.q=$("#q_q"+i).value.trim();q.answer=$("#q_a"+i).value.trim();q.weak=$("#q_w"+i).value.trim()})};
 window.commitRv=()=>{syncRv();if(!draft.appId){toast("先添加一条投递");return}delete draft.example;save("reviews",draft);closeModal()};
 
