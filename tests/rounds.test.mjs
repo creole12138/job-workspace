@@ -25,6 +25,18 @@ test("legacy rounds migrate once, stage and history preserved",()=>{
   assert.match(run("statsHTML()"),/各轮淘汰率/);
   assert.match(run("editApp('d2');document.querySelector('').innerHTML"),/添加轮次/);
 });
+test("cards distinguish upcoming interviews from completed rounds without duplicate labels",()=>{
+  const run=workspace();
+  const html=run("const a=S.apps[0];a.events[1].result='已通过';a.nextStep='等 HR 反馈一面结果';cardHTML(a)");
+  assert.match(html,/class="one">一面</);
+  assert.match(html,/等 HR 反馈一面结果/);
+  assert.equal(html.match(/已通过/g).length,1);
+  assert.doesNotMatch(html,/第 1 轮|round-time/);
+  const upcoming=run("a.events[1].type='交叉面';delete a.events[1].result;cardHTML(a)");
+  assert.match(upcoming,/第 1 轮 · 交叉面/);
+  assert.match(upcoming,/round-time/);
+  assert.match(upcoming,/待面试/);
+});
 test("same-name rounds keep separate preps and reviews after reorder",()=>{
   const run=workspace();
   run("const a=S.apps[1];a.events.forEach(e=>e.type='业务面');a.events.reverse();linkRounds(a)");

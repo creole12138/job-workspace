@@ -70,7 +70,18 @@ button,select,input,textarea{font:inherit;color:inherit}
 .round-stats{border-top:1px solid var(--line);padding-top:12px}
 .round-stats summary{cursor:pointer;font-weight:600}
 .round-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;gap:10px;font-size:14px;margin:16px 0}
-.round-progress{overflow-wrap:anywhere}
+.round-progress{display:flex;align-items:center;gap:6px;min-width:0}
+.round-progress .chip,.card .chip,.acard .chip.stale{font-size:13px;line-height:20px;padding:2px 8px;font-weight:500}
+.round-progress .round-type{min-width:0;color:var(--fg);border-radius:7px}
+.round-progress .round-result{flex:none;gap:5px}
+.round-result::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.round-progress .round-result.good{color:color-mix(in srgb,var(--good) 56%,var(--fg))}
+.round-progress .round-result.bad{color:color-mix(in srgb,var(--bad) 68%,var(--fg))}
+.round-progress .stale,.card .stale,.acard .stale{color:color-mix(in srgb,var(--warn) 68%,var(--fg))}
+.round-time,.card-delay{display:flex;align-items:center;gap:6px;color:var(--muted);font:500 14px/1.4 var(--num);font-variant-numeric:tabular-nums}
+.round-time svg,.card-delay svg{width:14px;height:14px;flex:none}
+.round-time{color:var(--fg)}
+.card-delay{font-size:13px;color:color-mix(in srgb,var(--warn) 73%,var(--fg))}
 .ev-tools,.ev-a{grid-column:1/-1}
 .evrow{display:grid;grid-template-columns:minmax(0,1fr) 122px 106px;gap:10px;align-items:end;background:var(--sunk);border-radius:var(--r-md);padding:12px}
 .evrow label.f input,.evrow label.f select{background:var(--solid);height:44px}
@@ -226,7 +237,6 @@ button,select,input,textarea{font:inherit;color:inherit}
 .afoot .btn,.afoot .chip{white-space:nowrap;flex:none}
 .afoot{display:flex;flex-wrap:wrap;row-gap:8px;gap:10px;align-items:center;font-size:16px;color:var(--muted)}
 .btn.ghost{border-color:transparent;background:var(--sunk)}
-.acard.stale{box-shadow:inset 0 0 0 2px var(--warn)}
 .ahead{display:flex;gap:10px;align-items:center}
 .avatar{width:38px;height:38px;border-radius:999px;background:var(--sunk);display:grid;place-items:center;font-weight:700;flex:none}
 .co{font-weight:700}
@@ -250,10 +260,19 @@ button,select,input,textarea{font:inherit;color:inherit}
 .col.over{outline:2px dashed var(--fg)}
 .col h3{font-size:17px;margin:4px 6px 0;display:flex;justify-content:space-between;align-items:center;font-weight:500}
 .col h3 span:last-child{background:var(--surface);border-radius:999px;padding:0 8px;font-family:var(--num)}
-.card{background:var(--surface);border-radius:var(--r-md);padding:12px;cursor:grab;display:flex;flex-direction:column;gap:8px}
-.card.stale{box-shadow:inset 0 0 0 2px var(--warn)}
-.card .next{font-size:16px}
-.card{cursor:pointer}
+.card{min-width:0;background:var(--solid);border:1px solid var(--line);border-radius:var(--r-md);padding:14px;cursor:pointer;display:flex;flex-direction:column;gap:10px}
+.card:hover{box-shadow:var(--shadow)}
+.card .ahead{align-items:flex-start;gap:6px}
+.card .co{line-height:1.3}
+.card .sub{font-size:14px;margin-top:-7px;line-height:1.4}
+.card .prog i,.acard .prog i{height:4px}
+.card .next,.card .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.card .next{font-size:15px;line-height:1.5}
+.card .chip.ver,.acard .chip.ver{max-width:100%;overflow:hidden}
+.card .afoot{border-top:1px solid var(--line);padding-top:9px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.card .afoot .btn{display:flex;justify-content:center;align-items:center;gap:4px;padding:5px 0;font-size:14px;color:var(--fg);border-radius:9px}
+.card .afoot .btn:hover{background:var(--accent-soft);border-color:transparent}
+.card .review-count{font:500 13px var(--num);color:var(--muted)}
 .nextbtn{width:30px;height:30px;flex:none;border-radius:999px;border:0;background:var(--ink);color:var(--on-ink);font-size:18px;cursor:pointer;display:grid;place-items:center}
 .nextbtn:hover{background:var(--lime);color:var(--on-lime)}
 /* calendar card */
@@ -691,10 +710,17 @@ function linkRounds(a){
     }
   }
 }
-function roundProgress(a){
+function roundProgress(a,board=false){
   const e=currentRound(a);if(!e)return "";
-  const passed=interviews(a).filter(x=>x.result==="已通过").length;
-  return `<div class="sub round-progress"><b>${esc(eventName(a,e))}</b> · ${esc(statusOf(e))}${e.at?" · "+esc(shortDT(e.at)):""} · 已通过 ${passed} 轮</div>`;
+  const name=e.type.trim(),status=statusOf(e);
+  const numbered=/^(?:第\s*)?[一二三四五六七八九十百零两\d]+\s*(?:面|轮)$/.test(name);
+  const label=numbered&&interviews(a).filter(x=>x.type===e.type).length===1?name:eventName(a,e);
+  const tone={"已通过":"good","未通过":"bad","待反馈":"stale","待面试":"stage"}[status]||"";
+  const showTime=e.at&&!finished(e)&&new Date(e.at).getTime()+(e.dur||60)*60000>Date.now()&&(board||!a.nextStep||a.nextAt!==e.at);
+  return `<div class="round-progress">
+    <span class="chip round-type" title="${esc(label)}"><span class="one">${esc(label)}</span></span>
+    <span class="chip round-result ${tone}">${esc(status)}</span>
+  </div>${showTime?`<time class="round-time" datetime="${esc(e.at)}">${ICON.clock}${esc(shortDT(e.at))}</time>`:""}`;
 }
 function roundStats(apps){
   const rows=[];
@@ -1207,9 +1233,13 @@ function boardHTML(){
 function cardHTML(a){
   const i=STAGES.indexOf(a.stage);const canNext=i<STAGES.indexOf("Offer");const rc=rvCount(a);
   return `<div class="card ${isStale(a)?"stale":""}" draggable="true" tabindex="0" ondragstart="event.dataTransfer.setData('text/plain','${a.id}')" onclick="if(!event.target.closest('button'))editApp('${a.id}')">
-    <div class="ahead"><div style="min-width:0;flex:1"><div class="co one">${esc(a.company.replace(/（.*?）/,""))}</div><div class="sub one">${esc(a.role)} · ${esc(a.city)}</div></div>${canNext?`<button class="nextbtn" onclick="moveStage('${a.id}','${STAGES[i+1]}')" title="移到「${STAGES[i+1]}」" aria-label="移到下一阶段：${STAGES[i+1]}">→</button>`:""}</div>
-    ${progBar(a)}${roundProgress(a)}${a.nextStep?`<div class="next one">${esc(a.nextStep)}</div>`:""}
-    ${isStale(a)?`<div><span class="chip stale">${daysSince(a.progressAt||a.appliedAt)} 天无进展</span></div>`:""}<div class="afoot" style="justify-content:flex-end">${verOf(a.resumeId)?`<span class="chip ver" style="margin-right:auto" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}">${esc(verOf(a.resumeId).name)}</span>`:""}<button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button><button class="btn sm ghost" onclick="showCoReviews('${a.id}')">${rc?"复盘 "+rc:"复盘"}</button></div></div>`;
+    <div class="ahead"><div style="min-width:0;flex:1"><div class="co one" title="${esc(a.company)}">${esc(a.company.replace(/（.*?）/,""))}</div></div>${canNext?`<button class="nextbtn" onclick="moveStage('${a.id}','${STAGES[i+1]}')" title="移到「${STAGES[i+1]}」" aria-label="移到下一阶段：${STAGES[i+1]}">→</button>`:""}</div>
+    ${a.role||a.city?`<div class="sub" title="${esc([a.role,a.city].filter(Boolean).join(" · "))}">${esc([a.role,a.city].filter(Boolean).join(" · "))}</div>`:""}
+    ${progBar(a)}${roundProgress(a,true)}
+    ${a.nextStep?`<div class="next" title="${esc(a.nextStep)}">${esc(a.nextStep)}</div>`:""}
+    ${isStale(a)?`<div class="card-delay">${ICON.clock}${daysSince(a.progressAt||a.appliedAt)} 天无进展</div>`:""}
+    ${verOf(a.resumeId)?`<div><span class="chip ver" title="投递的简历：${esc(verLabel(verOf(a.resumeId)))}"><span class="one">${esc(verOf(a.resumeId).name)}</span></span></div>`:""}
+    <div class="afoot"><button class="btn sm ghost" onclick="openPrep('${a.id}')">准备</button><button class="btn sm ghost" onclick="showCoReviews('${a.id}')">复盘${rc?` <span class="review-count">${rc}</span>`:""}</button></div></div>`;
 }
 window.dropCard=(e,st)=>{e.preventDefault();e.currentTarget.classList.remove("over");moveStage(e.dataTransfer.getData("text/plain"),st)};
 window.moveStage=(id,st)=>{const a=S.apps.find(x=>x.id===id);if(!a||a.stage===st)return;const o=structuredClone(a);o.history=[...(o.history||[]),o.stage];o.stage=st;o.progressAt=todayStr();save("apps",o)};
@@ -1346,6 +1376,7 @@ function drawAppModal(isNew){
     <label class="f full">备注<textarea id="f_notes">${esc(a.notes)}</textarea></label>${(a.log||[]).length?`<div class="full"><div class="lbl" style="margin-bottom:6px">已完成</div><div class="donelog">${[...a.log].reverse().map(l=>`<div><span class="mono sub">${+l.date.slice(5,7)}/${+l.date.slice(8,10)}</span><span>✓ ${esc(l.text)}</span></div>`).join("")}</div></div>`:""}
   </div>
   <section class="evsec"><div class="evhead"><span class="evtitle">笔试 / 面试轮次</span><div class="row"><button class="linkbtn" onclick="changeRound('test',0,${isNew})">＋ 添加笔试</button><button class="linkbtn" onclick="changeRound('add',0,${isNew})">＋ 添加轮次</button></div></div>${roundChoices()}
+  ${interviews(a).length?`<div class="sub">共 ${interviews(a).length} 轮面试 · 已通过 ${interviews(a).filter(e=>e.result==="已通过").length} 轮</div>`:""}
   ${(a.events||[]).length?(a.events||[]).map((e,i)=>`<div class="evrow">
     <div class="row ev-tools"><b>${e.type==="笔试"?"笔试":"第 "+(interviews(a).indexOf(e)+1)+" 轮"}</b><span class="spacer"></span>
     <button class="iconbtn" aria-label="上移" ${!i?"disabled":""} title="上移" onclick="changeRound('up',${i},${isNew})">↑</button>
